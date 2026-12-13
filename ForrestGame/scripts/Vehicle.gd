@@ -521,6 +521,7 @@ func _simulate_engine(dt: float) -> void:
 		if issue != "":
 			engine_on = false
 			stall_reason = issue
+			Snd.play_at("engine_stop", _engine_pos(), 0.0)
 	# thermal: equilibrium rises with heat output, falls with radiator rating and airflow
 	if heat > 0.0:
 		var rating := maxf(radiator_rating(), 0.02)
@@ -575,6 +576,8 @@ func hit_at(pos: Vector3) -> bool:
 
 func break_windows() -> void:
 	windows_broken = true
+	if is_inside_tree():
+		Snd.play_at("glass_break", global_position + global_basis.y * 0.8, 2.0)
 	var body := skel.get_node_or_null("Body") as MeshInstance3D
 	if body == null:
 		return
@@ -680,13 +683,19 @@ func toggle_engine() -> String:
 	if engine_on:
 		engine_on = false
 		stall_reason = ""
+		Snd.play_at("engine_stop", _engine_pos(), 0.0)
 		return "Engine off"
 	var issue := start_issue()
 	if issue != "":
 		stall_reason = issue
+		# a starter needs a charged battery to turn; with one it cranks but the engine does not catch
+		var cranks := parts.has("battery") and battery_frac() > 0.02 and parts.has("engine")
+		Snd.play_at("engine_crank_fail" if cranks else "battery_click", _engine_pos(), 0.0, 1.0, 0.0)
 		return "Won't start: " + issue
 	if parts.has("battery"):
 		set_battery_charge(battery_charge() - 1.0)
+	Snd.play_at("engine_start", _engine_pos(), 0.0, 1.0, 0.0)
+	_engine_quiet = 0.85          # the start sample already holds the first idle beats; let it finish them
 	engine_on = true
 	stall_reason = ""
 	return "Engine started"
@@ -889,8 +898,35 @@ func _update_gear(dt: float) -> void:
 	var target := clampf(maxf(rpm_w, rpm_slip), idle, max_rpm) if engine_on else 0.0
 	rpm = lerpf(rpm, target, clampf(8.0 * dt, 0.0, 1.0))
 
+# ------------------------------------------------------------------ sound
+## Engine hum: one looping 1500 rpm sample whose pitch follows rpm; louder under throttle. The engine sits in the
+## tail (rear-engined Fiat), so the sound comes from there.
+var engine_snd: AudioStreamPlayer3D
+var _engine_quiet := 0.0
+
+func _engine_pos() -> Vector3:
+	return to_global(Vector3(0, -0.1, 1.3)) if is_inside_tree() else Vector3.ZERO
+
+func _update_engine_sound(dt: float) -> void:
+	_engine_quiet = maxf(_engine_quiet - dt, 0.0)
+	var running := engine_on and parts.has("engine") and _engine_quiet <= 0.0
+	if not running:
+		if engine_snd != null and engine_snd.playing:
+			engine_snd.stop()
+		return
+	if engine_snd == null:
+		engine_snd = Snd.make_loop("engine_loop", self, -6.0)
+		if engine_snd == null:
+			return
+		engine_snd.position = Vector3(0, -0.1, 1.3)
+	if not engine_snd.playing:
+		engine_snd.play()
+	engine_snd.pitch_scale = clampf(maxf(rpm, 600.0) / 1500.0, 0.35, 3.5)
+	engine_snd.volume_db = lerpf(-8.0, -1.0, clampf(absf(throttle), 0.0, 1.0))
+
 # ------------------------------------------------------------------ visuals
 func _process(_dt: float) -> void:
+	_update_engine_sound(_dt)
 	if skel == null:
 		return
 	var braking := brake_input > 0.1 or handbrake or (control_from_input and throttle < -0.1 and speed_ms > 1.0)

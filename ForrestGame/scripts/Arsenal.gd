@@ -136,9 +136,11 @@ func fire() -> bool:
 	var d := Data.item_def(g["id"])
 	cd = float(d.get("cd", 0.3))
 	if d.get("melee", false):
+		Snd.play("whoosh_heavy" if float(d.get("mass", 1.0)) > 3.0 else "whoosh", -4.0)
 		_melee(d)
 		return true
 	if int(g["mag"]) <= 0:
+		Snd.play("dry_click", -6.0)
 		if not reload():
 			player.hud.show_toast("Click - %s is empty and you have no %s" % [d["name"], Data.AMMO[d["ammo"]]["name"].to_lower()], 1.6)
 		return false
@@ -146,11 +148,17 @@ func fire() -> bool:
 	shots_fired += 1
 	kick = 1.0
 	flash.light_energy = 3.0
+	Snd.play(SHOT_SOUND.get(g["id"], "shot_pistol"), -2.0, 1.0, 0.04)
+	if g["id"] == "remington870":
+		get_tree().create_timer(0.35).timeout.connect(func(): Snd.play("shotgun_pump", -6.0))
 	if g["id"] == "rpg":
 		_launch_rocket()
 	else:
 		_hitscan(d, g["id"])
 	return true
+
+const SHOT_SOUND := {"glock17": "shot_pistol", "revolver": "shot_revolver", "remington870": "shot_shotgun",
+	"scorpion": "shot_smg", "rpg": "rocket_launch"}
 
 func _aim() -> Array:
 	var cam := player.cam
@@ -185,17 +193,23 @@ func _melee(d: Dictionary) -> void:
 	if hit.is_empty():
 		return
 	var dmg := randf_range(float(d["dmg"][0]), float(d["dmg"][1]))
-	_apply_hit(hit["collider"], hit["position"], dir, dmg, true)
+	var col: Object = hit["collider"]
+	if not (col.has_method("take_damage") or col is RigidBody3D):
+		Snd.play_at("hit_wood", hit["position"], -2.0)
+	_apply_hit(col, hit["position"], dir, dmg, true)
 
 func _apply_hit(c: Object, pos: Vector3, dir: Vector3, dmg: float, melee: bool) -> void:
 	if c.has_method("take_damage"):
+		Snd.play_at("hit_flesh", pos, 0.0 if melee else -6.0)
 		c.take_damage(dmg, pos, dir)
 		player.hud.hit_marker()
 	elif c is Vehicle:
+		Snd.play_at("hit_metal", pos, 0.0 if melee else -8.0)
 		var broke: bool = (c as Vehicle).hit_at(pos)
 		if broke:
 			player.hud.show_toast("The windows shatter", 2.0)
 	elif c is RigidBody3D:
+		Snd.play_at("thud_medium", pos, -4.0)
 		(c as RigidBody3D).apply_impulse(dir * (6.0 if melee else 2.0) * minf((c as RigidBody3D).mass, 20.0) * 0.5, pos - (c as RigidBody3D).global_position)
 
 func _tracer(a: Vector3, b: Vector3) -> void:
@@ -236,6 +250,7 @@ func reload() -> bool:
 	if int(reserve.get(d["ammo"], 0)) <= 0:
 		return false
 	reload_t = float(d.get("reload", 1.6))
+	Snd.play("reload", -6.0)
 	return true
 
 func _finish_reload() -> void:

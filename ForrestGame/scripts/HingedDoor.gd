@@ -19,7 +19,17 @@ func set_open(f: float) -> void:
 		rotation.y = base_yaw + side * max_angle * open
 
 func add_open(d: float) -> void:
+	var was := open
 	set_open(open + d)
+	if not is_inside_tree():
+		return
+	var car := slot != ""
+	if was <= 0.001 and open > 0.001:
+		Snd.play_at("click" if car else "door_creak", global_position, -4.0)
+	elif was > 0.001 and open <= 0.001:
+		Snd.play_at("car_door_shut" if car else "door_shut", global_position, -2.0)
+	elif not car and absf(open - was) > 0.0 and randf() < 0.3:
+		Snd.play_at("door_creak", global_position, -10.0, 1.0, 0.15)
 
 ## House door: leaf of `width` x `height`, hinge at this node's origin, leaf extending along local +X.
 static func make_house_door(parent: Node, hinge: Vector3, yaw: float, width: float, height: float, mat: Material, open_frac: float, nm: String) -> HingedDoor:

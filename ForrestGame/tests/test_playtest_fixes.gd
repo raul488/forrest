@@ -165,5 +165,86 @@ func _initialize() -> void:
 	dl.set_open(0.0)
 	dr2.set_open(0.0)
 
+	print("-- sounds")
+	var sfx: Node = root.get_node("Sfx")
+	check(sfx.streams.size() >= 40, "sound effects loaded (%d)" % sfx.streams.size())
+	check(sfx.variants.has("step_grass") and sfx.variants["step_grass"].size() == 4, "footstep variants found")
+	sfx.played.clear()
+	pl.global_position = Vector3(0, 0.1, 8)
+	pl.velocity = Vector3.ZERO
+	pl.yaw = PI                 # away from the house, over open ground
+	pl.rotation.y = PI
+	for i in 10:
+		await physics_frame
+	Input.action_press("move_forward")
+	for i in 90:
+		await physics_frame
+	Input.action_release("move_forward")
+	check(int(sfx.played.get("step_grass", 0)) + int(sfx.played.get("step_wood", 0)) >= 3, "walking makes footsteps (%s, at %s)" % [str(sfx.played), pl.global_position])
+	sfx.played.clear()
+	pl.global_position = Vector3(2.0, 2.45, -2.6)     # crawl space under the roof
+	pl.velocity = Vector3.ZERO
+	pl.yaw = -PI / 2.0
+	pl.rotation.y = pl.yaw
+	for i in 10:
+		await physics_frame
+	Input.action_press("move_forward")
+	for i in 45:
+		await physics_frame
+	Input.action_release("move_forward")
+	check(int(sfx.played.get("step_wood", 0)) >= 1 and int(sfx.played.get("step_grass", 0)) == 0, "steps indoors knock on the floor (%s)" % str(sfx.played))
+	var glock := Part.create("glock17")
+	main.add_child(glock)
+	glock.global_position = pl.global_position + Vector3(0, 0.5, 0)
+	await physics_frame
+	pl.arsenal.add_weapon(glock)
+	await physics_frame
+	pl.arsenal.select(pl.arsenal.guns.size() - 1)
+	await physics_frame
+	pl.arsenal.cd = 0.0
+	var before := int(sfx.played.get("shot_pistol", 0))
+	pl.arsenal.fire()
+	check(int(sfx.played.get("shot_pistol", 0)) == before + 1, "a pistol shot is heard")
+	var z: Zombie = get_nodes_in_group("zombies")[0] if get_nodes_in_group("zombies").size() > 0 else null
+	if z != null:
+		z.target = pl
+		z._claw()
+		check(int(sfx.played.get("zombie_attack", 0)) >= 1, "a zombie attack is heard, and hurts (%s)" % str(sfx.played.get("player_hurt", 0)))
+	if not car.parts.has("engine"):
+		var eid := "eng_fiat650"
+		car.mount("engine", eid)
+	car.engine_on = false
+	var msg := car.toggle_engine()
+	check(int(sfx.played.get("engine_start", 0)) + int(sfx.played.get("engine_crank_fail", 0)) + int(sfx.played.get("battery_click", 0)) == 1, "turning the key is heard (%s)" % msg)
+	car.set_physics_process(false)     # the test car has no fuel or gearbox and would stall at once
+	car.engine_on = true
+	car._engine_quiet = 0.0
+	car.rpm = 800.0
+	car._update_engine_sound(0.016)
+	check(car.engine_snd != null and car.engine_snd.playing, "running engine hums")
+	var p_idle: float = car.engine_snd.pitch_scale if car.engine_snd != null else 0.0
+	car.rpm = 4000.0
+	car._update_engine_sound(0.016)
+	check(car.engine_snd != null and car.engine_snd.pitch_scale > p_idle + 1.0, "engine pitch follows rpm (%.2f -> %.2f)" % [p_idle, car.engine_snd.pitch_scale if car.engine_snd else 0.0])
+	check(car.engine_snd != null and (car.engine_snd.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "engine sound loops")
+	car.engine_on = false
+	car._update_engine_sound(0.016)
+	car.set_physics_process(true)
+	check(car.engine_snd != null and not car.engine_snd.playing, "engine sound stops with the engine")
+	var dl2 := car.door_for_slot("door_L")
+	dl2.add_open(0.3)
+	dl2.add_open(-0.5)
+	check(int(sfx.played.get("car_door_shut", 0)) >= 1, "shutting a car door is heard")
+	var crate := gas
+	crate.global_position = Vector3(3, 3, 9)
+	crate.linear_velocity = Vector3(0, -6, 0)
+	var th := 0
+	for i in 60:
+		await physics_frame
+	for k in sfx.played:
+		if String(k).begins_with("thud_"):
+			th += int(sfx.played[k])
+	check(th >= 1, "a dropped jerry can thuds on landing")
+
 	print("DONE fails=%d" % fails)
 	quit(1 if fails > 0 else 0)

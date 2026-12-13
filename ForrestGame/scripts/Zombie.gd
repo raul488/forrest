@@ -43,6 +43,7 @@ static var _model: PackedScene
 static var _model_tried := false
 static var _mats := {}                # variant tint key -> [cloth, skin] materials, shared between zombies
 
+var groan_t := randf_range(1.0, 8.0)
 func _ready() -> void:
 	collision_layer = Data.L_ZOMBIE
 	collision_mask = Data.L_WORLD | Data.L_STRUCT | Data.L_VEHICLE | Data.L_PLAYER
@@ -144,6 +145,11 @@ func _physics_process(dt: float) -> void:
 		anim.active = visible
 	if dist > ACTIVE:
 		return
+	groan_t -= dt
+	if groan_t <= 0.0:
+		groan_t = randf_range(3.0, 7.0) if state == "chase" else randf_range(8.0, 18.0)
+		if dist < 30.0:
+			Snd.play_at("zombie_groan", global_position + Vector3(0, 1.6, 0), -2.0 if state == "chase" else -8.0, randf_range(0.85, 1.1))
 	attack_cd = maxf(attack_cd - dt, 0.0)
 	veh_cd = maxf(veh_cd - dt, 0.0)
 	lunge = maxf(lunge - dt * 3.0, 0.0)
@@ -207,6 +213,7 @@ func _sees(tp: Vector3) -> bool:
 
 func _claw() -> void:
 	attack_cd = 1.1
+	Snd.play_at("zombie_attack", global_position + Vector3(0, 1.5, 0), 0.0, randf_range(0.9, 1.1))
 	lunge = 1.0
 	if anim != null:
 		anim.speed_scale = 1.0
@@ -227,6 +234,7 @@ func _run_over() -> void:
 		var lp := v.to_local(global_position)
 		if absf(lp.x) < 1.15 and absf(lp.z) < 2.0 and lp.y > -1.2 and lp.y < 1.6:
 			veh_cd = 0.6
+			Snd.play_at("thud_heavy", global_position + Vector3(0, 1.0, 0), 4.0)
 			take_damage(spd * 3.6 * 2.5, global_position, v.linear_velocity.normalized())
 			return
 
@@ -265,6 +273,7 @@ func take_damage(dmg: float, _pos := Vector3.ZERO, dir := Vector3.ZERO) -> void:
 
 func die() -> void:
 	dead = true
+	Snd.play_at("zombie_die", global_position + Vector3(0, 1.2, 0), 0.0, randf_range(0.9, 1.1))
 	collision_layer = 0
 	collision_mask = 0
 	var w := get_parent()
