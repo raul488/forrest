@@ -1197,6 +1197,40 @@ func _phase6() -> void:
 	ars.cycle(1)
 	check(ars.gun()["id"] == "remington870", "the mouse wheel cycles weapons")
 
+	print("-- phase 6: zombie model (Blender, rigged)")
+	var zm := await _zombie_at(arena, Vector3(30, 0.1, -40), 3)
+	zm.process_mode = Node.PROCESS_MODE_DISABLED       # no AI: drive the animation by hand
+	check(zm.anim != null, "the zombie uses the rigged Blender model (assets/parts/zombie.glb)")
+	if zm.anim != null:
+		var names := zm.anim.get_animation_list()
+		check(names.has("idle") and names.has("walk") and names.has("attack") and names.has("die"), "it has idle / walk / attack / die animations (%s)" % [names])
+		check(zm.anim.get_animation("walk").loop_mode == Animation.LOOP_LINEAR and zm.anim.get_animation("die").loop_mode == Animation.LOOP_NONE, "walk loops, die plays once")
+		var sk := zm.find_child("Skeleton3D", true, false) as Skeleton3D
+		var mi := zm.find_child("Zombie", true, false) as MeshInstance3D
+		check(sk != null and sk.get_bone_count() == 17 and mi != null and mi.skin != null, "skinned mesh on a 17-bone skeleton")
+		var ab: AABB = mi.get_aabb() if mi != null else AABB()
+		check(ab.size.y > 1.75 and ab.size.y < 1.95 and absf(ab.position.y) < 0.05, "model stands on the ground and is about 1.85 m tall (%.2f, feet at %.2f)" % [ab.size.y, ab.position.y])
+		var tris := 0
+		for i in mi.mesh.get_surface_count():
+			tris += (mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+		check(mi.mesh.get_surface_count() == 2 and tris < 2500, "two textured surfaces, under 2.5k tris (%d)" % tris)
+		var m0 := mi.get_surface_override_material(0) as BaseMaterial3D
+		check(m0 != null and m0.albedo_texture != null and m0.vertex_color_use_as_albedo, "cloth is textured and tinted per zombie")
+		zm.process_mode = Node.PROCESS_MODE_INHERIT
+		zm.set_physics_process(false)
+		zm._animate(0.016, 2.2)
+		check(zm.anim.current_animation == "walk" and absf(zm.anim.speed_scale - 2.0) < 0.01, "moving at 2.2 m/s plays the walk at speed 2.0")
+		for i in 20:
+			await process_frame
+		var hand := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand.R")).origin
+		var lh := zm.to_local(hand)
+		check(lh.z < -0.25, "it faces -Z like the body: walking hands reach forward (hand at z=%.2f)" % lh.z)
+		zm._animate(0.016, 0.0)
+		check(zm.anim.current_animation == "idle", "standing still plays the idle")
+		zm.take_damage(9999.0)
+		check(zm.dead and zm.anim.current_animation == "die", "death plays the fall")
+		zm.queue_free()
+
 	print("-- phase 6: shooting zombies")
 	var zA := await _zombie_at(arena, Vector3(0, 0.1, -5))
 	zA.state = "idle"

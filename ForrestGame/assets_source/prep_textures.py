@@ -21,6 +21,10 @@ def olive(c):
     v = v.point(lambda x: int(x * 0.62))
     return Image.merge("HSV", (h, sat, v)).convert("RGB")
 SETS.append(("PaintedMetal004", (1024, 512)))
+SETS += [("Leather037", (512,)), ("Fabric087", (512,)), ("CorrugatedSteel007A", (512,))]   # car parts (build_parts.py)
+import sys
+if len(sys.argv) > 1:                       # python3 prep_textures.py Leather037 ... -> only those sets
+    SETS = [s for s in SETS if s[0] in sys.argv[1:]]
 for sid, sizes in SETS:
     c = Image.open(os.path.join(SRC, sid + "_color.jpg")).convert("RGB")
     out_id = sid

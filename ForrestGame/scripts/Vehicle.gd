@@ -13,6 +13,7 @@ const BOX_CENTER_MODEL_Y := 0.74
 const WHEEL_ID := ["FL", "FR", "RL", "RR"]
 const SPRING_REST := 0.25    # anchor -> hub distance at design load
 const SPRING_MAX := 0.40     # fully extended
+const ANTI_PITCH := 0.7       # share of the longitudinal tyre force's pitch moment cancelled (anti-squat / anti-dive)
 const SPRING_MIN := 0.06     # bump stop
 const MU := 1.1
 const BASE_COM := Vector3(0, -0.2, 0.15)
@@ -710,9 +711,12 @@ func _physics_process(dt: float) -> void:
 
 	var m := mass
 	var space := get_world_3d().direct_space_state
-	# spring rate tuned so DESIGN_MASS sits exactly at SPRING_REST; heavier loads sag visibly
-	var kk := Data.DESIGN_MASS * 9.8 / 4.0 / (SPRING_MAX - SPRING_REST)
-	var c := 2.0 * 0.32 * sqrt(kk * m / 4.0)
+	# spring rates tuned so DESIGN_MASS sits exactly at SPRING_REST on every corner; heavier loads sag visibly.
+	# The car is rear-heavy (engine behind the rear axle), so each axle's rate follows its share of the static load:
+	# with one shared rate the nose rode ~2.4 deg high.
+	var zf: float = hub_rest[0].z
+	var zr: float = hub_rest[2].z
+	var front_share := clampf((zr - BASE_COM.z) / (zr - zf), 0.2, 0.8)
 	var up := gxf.basis.y
 	var space_fwd_force := _drive_force_total()
 	var n_driven := 0
@@ -745,6 +749,9 @@ func _physics_process(dt: float) -> void:
 		var comp := SPRING_MAX - s
 		var comp_vel := (_prev_s[i] - s) / dt
 		_prev_s[i] = s
+		var share := front_share if i < 2 else 1.0 - front_share
+		var kk := Data.DESIGN_MASS * 9.8 * share / 2.0 / (SPRING_MAX - SPRING_REST)
+		var c := 2.0 * 0.32 * sqrt(kk * m * share / 2.0)
 		var force := kk * comp + c * comp_vel
 		if s < SPRING_MIN:
 			force += 80000.0 * (SPRING_MIN - s)
@@ -795,7 +802,10 @@ func _physics_process(dt: float) -> void:
 		# contact-point lever tips the car over at mu 1.1
 		var com_off := gxf.basis * center_of_mass
 		var lat_pos := rel - up * (rel - com_off).dot(up)
-		apply_force(wf * tot.x, rel)
+		# drive / brake force acts partly up toward COM height (anti-squat / anti-dive geometry): at the contact
+		# point the soft springs let the nose lift ~7 deg on a standing start and the front wheels hang out of the arches
+		var long_pos := rel - up * (rel - com_off).dot(up) * ANTI_PITCH
+		apply_force(wf * tot.x, long_pos)
 		apply_force(wr * tot.y, lat_pos)
 		spin_rate[i] = v_long / tyre_radius(i)
 

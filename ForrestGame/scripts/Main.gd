@@ -1,8 +1,9 @@
 extends Node3D
 ## Test arena (Phases 1-2): flat ground + bumps, Fiat, loose parts, player.
-## Debug args (after `--`): --shot=/path.png --shot-at=S --demo=drive|turn|parts|weld --mass=KG
+## Debug args (after `--`): --shot=/path.png --shot-at=S --demo=drive|turn|still|parts|weld (still = assembled car parked, engine idling) --mass=KG
 ##   --cam-yaw=DEG --cam-pitch=DEG --cam-dist=M (chase cam) --assembled
 ##   --time=HH.H (start hour, default 9; demos default to a frozen noon) --day-speed=N (clock multiplier, 0 = frozen)
+##   --pos=x,y,z --yaw=DEG --pitch=DEG (start view) --no-fog --hover (aerial shots) --no-hud
 
 var vehicle: Vehicle
 var player: Player
@@ -28,6 +29,9 @@ var _fired := false
 var daynight: DayNight
 var start_time := -1.0
 var day_speed := -1.0
+var no_fog := false                    # debug: aerial screenshots of the streamed world
+var hover := false                     # debug: the player hangs at --pos (no physics), for aerial shots
+var no_hud := false                    # debug: screenshots without the HUD
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -41,6 +45,9 @@ func _ready() -> void:
 		elif a == "--lights": lights_demo = true
 		elif a == "--bike": bike_demo = true
 		elif a == "--flat": flat_mode = true
+		elif a == "--no-fog": no_fog = true
+		elif a == "--hover": hover = true
+		elif a == "--no-hud": no_hud = true
 		elif a.begins_with("--pos="):
 			var c := a.substr(6).split(",")
 			start_pos = Vector3(float(c[0]), float(c[1]), float(c[2]))
@@ -53,7 +60,7 @@ func _ready() -> void:
 	if demo == "combat":
 		_combat()
 		return
-	if demo in ["drive", "turn", "parts", "weld"]:
+	if demo in ["drive", "turn", "still", "parts", "weld"]:
 		arena_mode = true
 	if not arena_mode:
 		_start_house()
@@ -61,15 +68,15 @@ func _ready() -> void:
 	_build_arena()
 	vehicle = Vehicle.new()
 	vehicle.name = "Fiat126p"
-	vehicle.start_assembled = assembled or demo in ["drive", "turn"]
-	vehicle.engine_on = vehicle.start_assembled and demo in ["drive", "turn"]
+	vehicle.start_assembled = assembled or demo in ["drive", "turn", "still"]
+	vehicle.engine_on = vehicle.start_assembled and demo in ["drive", "turn", "still"]
 	add_child(vehicle)
 	vehicle.position = Vector3(0, 0.75, 0)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--mass="):
 			vehicle.cargo_mass = float(a.substr(7))
 			vehicle.recompute_mass()
-	if demo in ["drive", "turn"]:
+	if demo in ["drive", "turn", "still"]:
 		vehicle.control_from_input = false
 		cam = ChaseCam.new()
 		add_child(cam)
@@ -150,6 +157,7 @@ func _combat() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--equip="): player.arsenal.select(int(a.substr(8)))
 		elif a == "--fire": combat_fire = true
+		elif a.begins_with("--swing="): player.arsenal.swing_hold = float(a.substr(8))
 	var spots := [Vector3(-2, 0.1, -6), Vector3(1.5, 0.1, -11), Vector3(-4, 0.1, -20), Vector3(3, 0.1, -32), Vector3(0, 0.1, -50)]
 	for i in spots.size():
 		var z := Zombie.new()
@@ -182,11 +190,15 @@ func _start_house() -> void:
 		world.focus_fn = func() -> Vector3: return player.seated.global_position if player.seated != null else player.global_position
 		world.preload_near(player.position)
 		_enable_fog()
+	if hover:
+		player.set_physics_process(false)
+	if no_hud:
+		player.hud.visible = false
 	if demo == "":
 		player.hud.show_toast("You wake up in the Starter House. F1 = controls, F5 save, F9 load, F2 credits. Build the Fiat in the garage (west).", 9.0)
 
 func _enable_fog() -> void:
-	daynight.fog_enabled = true   # depth fog 120-400 m by day, colour/thickness follow the time of day
+	daynight.fog_enabled = not no_fog   # depth fog 120-400 m by day, colour/thickness follow the time of day
 
 func _physics_process(dt: float) -> void:
 	t += dt

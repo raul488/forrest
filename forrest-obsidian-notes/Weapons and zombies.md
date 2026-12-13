@@ -22,4 +22,4 @@ Ammo packs: shells 15, RPG warhead 1, Glock mag 17, Revolver clip 6, Scorpion ma
 - A body added at the origin and then moved gets a huge derived velocity in its first physics step and flings whoever touches it: set `position` BEFORE `add_child`.
 - New bodies are invisible to ray queries until one physics step has run.
 ## Models
-Weapon/ammo GLBs are Blender-authored (see Decisions); until they land the primitives from `Data` are used.
+Weapon/ammo GLBs are Blender-authored (see Decisions). The zombie is `assets/parts/zombie.glb` from `assets_source/build_zombie.py` (rigged, textured, idle/walk/attack/die); `Zombie._build_model()` loads it once, crossfades idle/walk by speed, plays attack on a claw and the fall on death, and pauses the AnimationPlayer while the zombie is hidden (>110 m). Tests: "phase 6: zombie model" (11 checks).

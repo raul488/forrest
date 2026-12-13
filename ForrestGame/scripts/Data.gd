@@ -31,7 +31,7 @@ const PROPS := {
 	"cargo_crate": {"name": "Heavy crate", "kind": "prop", "mass": 40.0, "shape": "box", "size": Vector3(0.6, 0.5, 0.6), "color": Color(0.45, 0.35, 0.2)},
 	"pallet": {"name": "Wooden pallet", "kind": "prop", "mass": 18.0, "shape": "box", "size": Vector3(1.0, 0.14, 0.8), "color": Color(0.55, 0.4, 0.22)},
 	"spout": {"name": "Spout", "kind": "tool", "mass": 0.3, "shape": "box", "size": Vector3(0.05, 0.05, 0.3), "color": Color(0.8, 0.8, 0.8)},
-	"sledgehammer": {"name": "Sledgehammer", "kind": "weapon", "mass": 4.5, "shape": "box", "size": Vector3(0.216, 0.059, 0.912), "color": Color(0.35, 0.25, 0.15), "melee": true, "dmg": [60, 80], "cd": 0.75, "view": {"pos": Vector3(0, 0, 0), "rot": Vector3(50, -6, 0), "scale": 1}},
+	"sledgehammer": {"name": "Sledgehammer", "kind": "weapon", "mass": 4.5, "shape": "box", "size": Vector3(0.216, 0.059, 0.912), "color": Color(0.35, 0.25, 0.15), "melee": true, "dmg": [60, 80], "cd": 0.75, "view": {"pos": Vector3(0.06, 0.03, 0.05), "rot": Vector3(35, 4, 60), "scale": 1, "hands": [{"side": "r", "pos": Vector3(0, 0, 0.15), "axis": Vector3(0, 0, -1)}, {"side": "l", "pos": Vector3(0, 0, -0.22), "axis": Vector3(0, 0, -1)}]}},
 	"paint_can": {"name": "Paint spray can", "kind": "tool", "mass": 0.4, "shape": "cyl", "size": Vector3(0.07, 0.22, 0.07), "color": Color(0.1, 0.5, 0.9)},
 	"apple": {"name": "Apple", "kind": "food", "mass": 0.2, "shape": "cyl", "size": Vector3(0.08, 0.08, 0.08), "color": Color(0.8, 0.1, 0.1), "heal": 10},
 	"banana": {"name": "Banana", "kind": "food", "mass": 0.15, "shape": "box", "size": Vector3(0.04, 0.04, 0.18), "color": Color(0.95, 0.85, 0.2), "heal": 12},
@@ -69,8 +69,8 @@ const PARTS := {
 	"bat_large": {"name": "Heavy battery pack", "kind": "battery", "mass": 60.0, "cap": 600.0},
 	# wheels/tyres: ratio = tyre diameter / 0.5 m (rev-limiter formula), radius in m, grip multiplier
 	"tyre_fiat": {"name": "Fiat wheel + tyre", "kind": "wheel", "mass": 14.5, "ratio": 1.0, "radius": 0.25, "grip": 1.0},
-	"tyre_off": {"name": "Off-road wheel + tyre", "kind": "wheel", "mass": 22.0, "ratio": 1.2, "radius": 0.30, "grip": 1.15},
-	"tyre_small": {"name": "Small wheel + tyre", "kind": "wheel", "mass": 10.0, "ratio": 0.85, "radius": 0.21, "grip": 0.9},
+	"tyre_off": {"name": "Off-road wheel + tyre", "kind": "wheel", "mass": 22.0, "ratio": 1.2, "radius": 0.30, "grip": 1.15, "size": Vector3(0.6, 0.24, 0.6)},
+	"tyre_small": {"name": "Small wheel + tyre", "kind": "wheel", "mass": 10.0, "ratio": 0.85, "radius": 0.21, "grip": 0.9, "size": Vector3(0.42, 0.16, 0.42)},
 	# misc
 	"seat_front": {"name": "Front seat", "kind": "seat", "mass": 12.0},
 	"seat_back": {"name": "Back seat", "kind": "seat", "mass": 16.0},
@@ -129,15 +129,15 @@ static func power_curve(rpm: float, max_rpm: float) -> float:
 ## dmg = [close, mid, far] ranges; bands = [close < m, mid < m] (beyond = far); cd = seconds between shots; reload = seconds
 const WEAPONS := {
 	"glock17": {"name": "Glock 17 (G17)", "dmg": [[90, 100], [40, 55], [40, 40]], "mag": 17, "ammo": "ammo_glock", "price": 230, "alt_price": 37, "rarity": -1.0, "auto": false,
-		"bands": [14.0, 35.0], "cd": 0.16, "reload": 1.4, "size": Vector3(0.034, 0.148, 0.213), "view": {"pos": Vector3(-0.02, -0.01, 0.06), "rot": Vector3(0, 3, 0), "scale": 1.15}},
+		"bands": [14.0, 35.0], "cd": 0.16, "reload": 1.4, "size": Vector3(0.034, 0.148, 0.213), "view": {"pos": Vector3(-0.02, -0.01, 0.06), "rot": Vector3(0, 3, 0), "scale": 1.15, "hands": [{"side": "r", "pos": Vector3(0.002, -0.008, 0.006), "axis": Vector3(0, 1, -0.3)}]}},
 	"remington870": {"name": "Remington 870", "dmg": [[300, 300], [200, 300], [100, 150]], "mag": 5, "ammo": "ammo_shells", "price": 0, "rarity": 0.08, "auto": false,
-		"bands": [10.0, 24.0], "cd": 0.9, "reload": 2.2, "size": Vector3(0.048, 0.177, 1.005), "view": {"pos": Vector3(0.06, 0.02, -0.18), "rot": Vector3(0, 2, 0), "scale": 1}},
+		"bands": [10.0, 24.0], "cd": 0.9, "reload": 2.2, "size": Vector3(0.048, 0.177, 1.005), "view": {"pos": Vector3(-0.03, -0.03, 0.18), "rot": Vector3(5, 4, 0), "scale": 1, "hands": [{"side": "r", "pos": Vector3(0, 0, 0), "axis": Vector3(0, 0.8, -0.6)}, {"side": "l", "pos": Vector3(0, 0.018, -0.373), "axis": Vector3(0, 0.05, -1)}]}},
 	"revolver": {"name": "Revolver", "dmg": [[100, 160], [70, 80], [50, 60]], "mag": 6, "ammo": "ammo_revolver", "price": 310, "rarity": -1.0, "auto": false,
-		"bands": [14.0, 38.0], "cd": 0.5, "reload": 2.0, "size": Vector3(0.039, 0.16, 0.322), "view": {"pos": Vector3(-0.03, 0, 0.05), "rot": Vector3(0, 3, 0), "scale": 1.1}},
+		"bands": [14.0, 38.0], "cd": 0.5, "reload": 2.0, "size": Vector3(0.039, 0.16, 0.322), "view": {"pos": Vector3(-0.03, 0, 0.05), "rot": Vector3(0, 3, 0), "scale": 1.1, "hands": [{"side": "r", "pos": Vector3(0, -0.01, 0.008), "axis": Vector3(0, 1, -0.45)}]}},
 	"scorpion": {"name": "Scorpion SMG", "dmg": [[60, 80], [30, 40], [26, 28]], "mag": 30, "ammo": "ammo_scorpion", "price": 550, "rarity": -1.0, "auto": true,
-		"bands": [12.0, 30.0], "cd": 0.085, "reload": 1.8, "size": Vector3(0.058, 0.249, 0.476), "view": {"pos": Vector3(0, 0.02, 0), "rot": Vector3(0, 3, 0), "scale": 1}},
+		"bands": [12.0, 30.0], "cd": 0.085, "reload": 1.8, "size": Vector3(0.058, 0.249, 0.476), "view": {"pos": Vector3(-0.01, 0.0, 0.08), "rot": Vector3(2, 4, 0), "scale": 1, "hands": [{"side": "r", "pos": Vector3(0, -0.01, 0.005), "axis": Vector3(0, 1, -0.35)}, {"side": "l", "pos": Vector3(0, 0.06, -0.17), "axis": Vector3(0, 0.15, -1)}]}},
 	"rpg": {"name": "Rocket Launcher", "dmg": [[9999, 9999], [9999, 9999], [9999, 9999]], "mag": 1, "ammo": "ammo_rpg", "price": 0, "rarity": 0.05, "auto": false,
-		"bands": [40.0, 80.0], "cd": 1.2, "reload": 2.5, "size": Vector3(0.116, 0.228, 1.203), "view": {"pos": Vector3(0.08, -0.08, -0.05), "rot": Vector3(2, 6, 0), "scale": 1}},
+		"bands": [40.0, 80.0], "cd": 1.2, "reload": 2.5, "size": Vector3(0.116, 0.228, 1.203), "view": {"pos": Vector3(0.0, 0.06, 0.17), "rot": Vector3(1, 3, 0), "scale": 1, "hands": [{"side": "r", "pos": Vector3(0, -0.045, 0.01), "axis": Vector3(0, 1, -0.4)}, {"side": "l", "pos": Vector3(0, 0.025, -0.17), "axis": Vector3(0, 0, -1)}]}},
 }
 const AMMO := {
 	"ammo_shells": {"name": "Shotgun shells", "amount": 15, "rarity": 0.10, "size": Vector3(0.068, 0.068, 0.074)},

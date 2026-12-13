@@ -4,7 +4,7 @@
 
 ## Credit (required, CC-BY-4.0)
 "Polski Fiat (Fiat 126p)" by Martin Trafas (Bexxie) – https://sketchfab.com/3d-models/polski-fiat-fiat-126p-edc1b9d866484e048b4c54d917cca900
-Modified: decimated, materials merged, rigged, textures recompressed.
+Modified: decimated, materials merged, rigged, textures recompressed; front wheels straightened (they were modelled steered ~20°).
 
 ## Axes / units (glTF as loaded by Three.js, Babylon, Godot, Unity glTF importers)
 - Meters. Car faces **+Z**, **+Y** is up, car's left side is **+X**. Origin = ground, centred on the car.
