@@ -6,6 +6,14 @@ extends Node
 const RANGE := 160.0
 const MELEE_RANGE := 2.4
 const MASK := Data.L_WORLD | Data.L_VEHICLE | Data.L_PROPS | Data.L_STRUCT | Data.L_ZOMBIE
+# first-person hands (assets_source/build_hands.py): a gloved fist closed round a grip along its +Y, fingers round the
+# front (-Z), back of the hand to the outside; the sleeve (forearm) runs from the wrist to an elbow point fixed to the
+# camera below the bottom of the screen
+const VIEW_REST := Vector3(0.2, -0.2, -0.45)            # view-model origin in camera space
+const HAND_GLB := {"r": "res://assets/parts/fp_hand_r.glb", "l": "res://assets/parts/fp_hand_l.glb"}
+const SLEEVE_GLB := "res://assets/parts/fp_sleeve.glb"
+const WRIST := Vector3(0.014, -0.010, 0.078)            # right hand space; the left hand mirrors x
+const ELBOW := {"r": Vector3(0.26, -0.52, -0.08), "l": Vector3(0.02, -0.55, -0.14)}   # camera space
 
 var player: Player
 var guns: Array[Dictionary] = []     # {id, mag}
@@ -18,12 +26,13 @@ var model: Node3D
 var flash: OmniLight3D
 var kick := 0.0
 var swing := 0.0
+var hands: Array[Dictionary] = []    # first-person hands of the current weapon: {hand, sleeve, side}
 var shots_fired := 0
 
 func _ready() -> void:
 	player = get_parent() as Player
 	view = Node3D.new()
-	view.position = Vector3(0.2, -0.2, -0.45)
+	view.position = VIEW_REST
 	player.cam.add_child(view)
 	flash = OmniLight3D.new()
 	flash.light_color = Color(1.0, 0.8, 0.4)
@@ -243,13 +252,48 @@ func _physics_process(dt: float) -> void:
 			and player.drag_part == null and gun_def().get("auto", false):
 		fire()
 	view.visible = cur >= 0 and player.seated == null and player.riding == null and player.carried == null and not player.dead
-	view.position = Vector3(0.2, -0.2 - 0.04 * reload_t, -0.45 + 0.06 * kick)
+	view.position = VIEW_REST + Vector3(0, -0.04 * reload_t, 0.06 * kick)
 	view.rotation = Vector3(0.12 * kick - 1.2 * sin(swing * PI) if gun_def().get("melee", false) else 0.12 * kick, 0.0, 0.0)
+	_update_sleeves()
+
+func _process(_dt: float) -> void:
+	_update_sleeves()
+
+## Hand orientation from the grip it holds: `axis` = where the thumb end of the fist points (up a pistol grip, forward
+## along a forend or a handle); the wrist (+Z of the fist) turns towards the elbow, which puts the back of the hand on
+## the outside for either hand; `roll` (deg) turns the fist further about the grip. All in the weapon's space.
+static func hand_basis(axis: Vector3, to_elbow: Vector3, roll := 0.0) -> Basis:
+	var y := axis.normalized()
+	var z := to_elbow - y * to_elbow.dot(y)
+	z = z.normalized() if z.length() > 1e-4 else Vector3.BACK
+	var b := Basis(y.cross(z), y, z)
+	return Basis(y, deg_to_rad(roll)) * b if roll != 0.0 else b
+
+## Stretch each sleeve from its glove's wrist to the elbow on that side (the upper arm stays off screen).
+func _update_sleeves() -> void:
+	if hands.is_empty() or not view.visible:
+		return
+	var cam_xf := player.cam.global_transform
+	for h in hands:
+		var hand: Node3D = h["hand"]
+		if not is_instance_valid(hand) or not hand.is_inside_tree():
+			continue
+		var sg := 1.0 if h["side"] == "r" else -1.0
+		var w := hand.global_transform * Vector3(WRIST.x * sg, WRIST.y, WRIST.z)
+		var sh: Vector3 = cam_xf * (h["elbow"] as Vector3)
+		var d := sh - w
+		if d.length() < 0.01:
+			continue
+		var b := Basis.looking_at(-d, cam_xf.basis.y)
+		(h["sleeve"] as Node3D).global_transform = Transform3D(b.scaled_local(Vector3(1, 1, d.length())), w)
 
 func _refresh_view() -> void:
 	if model != null:
 		model.queue_free()
 		model = null
+	for h in hands:
+		(h["sleeve"] as Node3D).queue_free()
+	hands.clear()
 	if cur < 0:
 		return
 	var id: String = guns[cur]["id"]
@@ -260,3 +304,24 @@ func _refresh_view() -> void:
 	model.rotation_degrees = vw.get("rot", Vector3(-60, 0, 0) if d.get("melee", false) else Vector3.ZERO)
 	model.scale = Vector3.ONE * float(vw.get("scale", 1.0))
 	view.add_child(model)
+	for hd in vw.get("hands", []):          # {side "r"/"l", pos, axis, back, scale} in the weapon's space; elbow in camera space
+		var side: String = hd.get("side", "r")
+		if not ResourceLoader.exists(HAND_GLB[side]) or not ResourceLoader.exists(SLEEVE_GLB):
+			continue
+		var hand := (load(HAND_GLB[side]) as PackedScene).instantiate() as Node3D
+		PartVisual.fix_vertex_colors(hand)
+		var hs := float(hd.get("scale", 1.0)) / model.scale.x
+		var elbow: Vector3 = hd.get("elbow", ELBOW[side])
+		# the elbow in the weapon's space, with the view at rest (the wrist turns towards it)
+		var elbow_w := (Transform3D(Basis(), VIEW_REST) * model.transform).affine_inverse() * elbow
+		var hpos: Vector3 = hd.get("pos", Vector3.ZERO)
+		hand.transform = Transform3D(hand_basis(hd.get("axis", Vector3.UP), elbow_w - hpos, float(hd.get("roll", 0.0))).scaled(Vector3.ONE * hs), hpos)
+		model.add_child(hand)
+		var sleeve := (load(SLEEVE_GLB) as PackedScene).instantiate() as Node3D
+		PartVisual.fix_vertex_colors(sleeve)
+		view.add_child(sleeve)
+		for n in [hand, sleeve]:
+			for mi in (n as Node).find_children("*", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hands.append({"hand": hand, "sleeve": sleeve, "side": side, "elbow": hd.get("elbow", ELBOW[side])})
+	_update_sleeves()

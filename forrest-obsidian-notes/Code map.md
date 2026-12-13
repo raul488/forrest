@@ -90,5 +90,6 @@ Tests: run_tests "phase 6: zombie model" (11 checks) → 416 total.
 | `tests/test_part_models.gd` | 24 parts, 173 checks; per part: one mesh, ≤2 textured tinted materials, ≤7k tris, AABB == extents and centred, seat back and tacho face +Z; loose wheel sizes match their radius |
 | `tests/test_car_stance.gd` | 13 checks: each Fiat wheel mesh axle lies on X (no baked steer or camber); assembled car settles level with front and rear springs at the same height; a full-throttle start lifts the nose under 3° and the front wheels droop under 5 cm |
 | `assets_source/fix_fiat_wheels.py` | one-off GLB patch: straightens the Fiat wheel meshes about their hub bones (POSITION/NORMAL/TANGENT accessors only) |
+| `assets_source/build_hands.py` | first-person gloved hands and sleeve (`assets/parts/fp_hand_r/l.glb`, `fp_sleeve.glb`); placed per weapon by `Data` `view.hands` and `Arsenal` |
 | `tests/shot_parts.gd` | screenshot helper for part GLBs (not a test) |
 | `Data.gd` | `tyre_off` / `tyre_small` got a `size` |

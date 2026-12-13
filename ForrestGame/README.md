@@ -51,5 +51,5 @@ Glock 17, Remington 870, Revolver, Scorpion SMG, Rocket Launcher (found in build
 ## Credits
 - Vehicle model: **"Polski Fiat (Fiat 126p)" by Martin Trafas (Bexxie)**, Sketchfab, https://sketchfab.com/3d-models/polski-fiat-fiat-126p-edc1b9d866484e048b4c54d917cca900 — licence **CC BY 4.0** — *modified: decimated, materials merged, rigged, textures recompressed.*
 - Textures: PBR sets from [ambientCG.com](https://ambientcg.com), **CC0 1.0** (see `assets/textures/`).
-- Weapons, parts, the zombie and buildings: authored for this game with Blender (MifBlender, `assets_source/build_zombie.py`, `assets_source/build_parts.py`) and procedural GDScript. Zombie skin texture: procedural, own work; zombie clothes and back seat: ambientCG Fabric087; seat trim: Leather037; radiator cores: CorrugatedSteel007A (all CC0).
+- Weapons, parts, the zombie and buildings: authored for this game with Blender (MifBlender, `assets_source/build_zombie.py`, `assets_source/build_parts.py`) and procedural GDScript. Zombie skin texture: procedural, own work; zombie clothes and back seat: ambientCG Fabric087; seat trim and first-person gloves (`assets_source/build_hands.py`): Leather037; first-person sleeves: Fabric087; radiator cores: CorrugatedSteel007A (all CC0).
 - Built with [Godot Engine](https://godotengine.org) (MIT) and Blender.
