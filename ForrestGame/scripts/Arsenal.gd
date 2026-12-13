@@ -31,6 +31,8 @@ var model: Node3D
 var flash: OmniLight3D
 var kick := 0.0
 var swing := 0.0
+const SWING_RATE := 2.0              # 1 / swing length in s
+var swing_hold := -1.0             # debug (--swing=P): freeze the melee swing at phase P (0 = start, 1 = end)
 var hands: Array[Dictionary] = []    # first-person arms of the current weapon: {hand, fore, upper, joint, side, elbow, ...}
 var shots_fired := 0
 
@@ -246,7 +248,9 @@ func _finish_reload() -> void:
 func _physics_process(dt: float) -> void:
 	cd = maxf(cd - dt, 0.0)
 	kick = maxf(kick - dt * 8.0, 0.0)
-	swing = maxf(swing - dt * 3.2, 0.0)
+	swing = maxf(swing - dt * SWING_RATE, 0.0)
+	if swing_hold >= 0.0:
+		swing = 1.0 - swing_hold
 	flash.light_energy = maxf(flash.light_energy - dt * 60.0, 0.0)
 	if cur >= 0 and reload_t > 0.0:
 		reload_t -= dt
@@ -258,13 +262,33 @@ func _physics_process(dt: float) -> void:
 		fire()
 	view.visible = cur >= 0 and player.seated == null and player.riding == null and player.carried == null and not player.dead
 	view.position = VIEW_REST + Vector3(0, -0.04 * reload_t, 0.06 * kick)
-	if swing > 0.0:
-		view.position += Vector3(0, -0.14, -0.08) * sin(swing * PI)   # the hands drive down and forward through the swing
-	view.rotation = Vector3(0.12 * kick - 1.2 * sin(swing * PI) if gun_def().get("melee", false) else 0.12 * kick, 0.0, 0.0)
+	view.rotation = Vector3(0.12 * kick, 0.0, 0.0)
+	if swing > 0.0 and gun_def().get("melee", false):
+		var pose := swing_pose(1.0 - swing)
+		view.position += pose[0]
+		view.rotation += pose[1]
 	_update_sleeves()
 
 func _process(_dt: float) -> void:
 	_update_sleeves()
+
+## Melee swing as keyed view poses (offset, rotation in rad) over the swing's phase p (0 = click, 1 = back at rest):
+## lift the head up and back over the shoulder, bring it down head first in front of you, follow through low, recover.
+const SWING_KEYS := [
+	[0.0, Vector3.ZERO, Vector3.ZERO],
+	[0.22, Vector3(0.08, 0.08, 0.10), Vector3(0.50, -0.25, 0.0)],
+	[0.42, Vector3(-0.12, -0.12, -0.10), Vector3(-0.30, 0.15, 0.0)],
+	[0.60, Vector3(-0.10, -0.26, -0.04), Vector3(-0.70, 0.20, 0.0)],
+	[1.0, Vector3.ZERO, Vector3.ZERO]]
+
+static func swing_pose(p: float) -> Array:
+	for i in range(1, SWING_KEYS.size()):
+		var b: Array = SWING_KEYS[i]
+		if p <= float(b[0]):
+			var a: Array = SWING_KEYS[i - 1]
+			var t := smoothstep(float(a[0]), float(b[0]), p)
+			return [(a[1] as Vector3).lerp(b[1], t), (a[2] as Vector3).lerp(b[2], t)]
+	return [Vector3.ZERO, Vector3.ZERO]
 
 ## Hand orientation from the grip it holds: `axis` = where the thumb end of the fist points (up a pistol grip, forward
 ## along a forend or a handle); the wrist (+Z of the fist) turns towards the elbow, which puts the back of the hand on

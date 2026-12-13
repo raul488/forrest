@@ -157,6 +157,7 @@ func _combat() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--equip="): player.arsenal.select(int(a.substr(8)))
 		elif a == "--fire": combat_fire = true
+		elif a.begins_with("--swing="): player.arsenal.swing_hold = float(a.substr(8))
 	var spots := [Vector3(-2, 0.1, -6), Vector3(1.5, 0.1, -11), Vector3(-4, 0.1, -20), Vector3(3, 0.1, -32), Vector3(0, 0.1, -50)]
 	for i in spots.size():
 		var z := Zombie.new()
