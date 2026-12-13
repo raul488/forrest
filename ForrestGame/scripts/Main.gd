@@ -76,6 +76,12 @@ func _ready() -> void:
 		if a.begins_with("--mass="):
 			vehicle.cargo_mass = float(a.substr(7))
 			vehicle.recompute_mass()
+		elif a.begins_with("--panels="):   # debug: mount both doors and the hood, opened by this fraction
+			for slot in ["door_L", "door_R", "hood"]:
+				vehicle.mount(slot, "hood_fiat" if slot == "hood" else "door_fiat", {"extra": {"open": float(a.substr(9))}})
+		elif a.begins_with("--car-y="):    # debug: hold the car up in the air (underside screenshots)
+			vehicle.position.y = float(a.substr(8))
+			vehicle.freeze = true
 	if demo in ["drive", "turn", "still"]:
 		vehicle.control_from_input = false
 		cam = ChaseCam.new()

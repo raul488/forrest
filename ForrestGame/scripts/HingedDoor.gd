@@ -1,6 +1,6 @@
 class_name HingedDoor
 extends Node3D
-## Pivot node at the hinge edge. `open` 0..1 swings it about Y. Used by house doors and mounted car doors.
+## Pivot node at the hinge edge. `open` 0..1 swings it about Y (or X for the car hood). Used by house doors and car doors/hood.
 ## F on a door HOLDS it (it is not removed); mouse wheel opens/closes; F again lets go (Forrest/Other).
 
 var open := 0.0
@@ -9,10 +9,14 @@ var side := 1.0           # +1 / -1 swing direction
 var base_yaw := 0.0
 var label := "door"
 var slot := ""            # for car doors: the vehicle slot id
+var axis := "y"           # "y" = side-hinged door, "x" = lid hinged along its edge (car hood)
 
 func set_open(f: float) -> void:
 	open = clampf(f, 0.0, 1.0)
-	rotation.y = base_yaw + side * max_angle * open
+	if axis == "x":
+		rotation.x = side * max_angle * open
+	else:
+		rotation.y = base_yaw + side * max_angle * open
 
 func add_open(d: float) -> void:
 	set_open(open + d)

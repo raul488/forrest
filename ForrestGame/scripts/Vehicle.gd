@@ -8,6 +8,7 @@ signal mass_changed(total_kg: float)
 signal parts_changed
 
 const GLB := preload("res://assets/fiat126p_game.glb")
+const UNDERBODY := preload("res://assets/fiat_underbody.glb")   # floor pan + wheel wells (build_fiat_panels.py)
 const BOX := Vector3(1.53, 1.14, 3.02)
 const BOX_CENTER_MODEL_Y := 0.74
 const WHEEL_ID := ["FL", "FR", "RL", "RR"]
@@ -19,10 +20,10 @@ const MU := 1.1
 const BASE_COM := Vector3(0, -0.2, 0.15)
 # slot centres in vehicle space (origin = box centre, front = -Z, left = -X); wheels use the rig hubs
 const SLOT_POS := {
-	"engine": Vector3(0, -0.12, 1.08), "gearbox": Vector3(0, -0.29, 0.55), "radiator": Vector3(0, -0.2, -1.32),
-	"battery": Vector3(0.3, -0.1, -1.1), "tank": Vector3(-0.15, -0.3, -0.95), "seat_driver": Vector3(-0.33, -0.19, -0.1),
+	"engine": Vector3(0, -0.12, 1.08), "gearbox": Vector3(0, -0.29, 0.55), "radiator": Vector3(0, -0.24, -1.32),
+	"battery": Vector3(0.12, -0.1, -1.1), "tank": Vector3(0.0, -0.3, -0.95), "seat_driver": Vector3(-0.33, -0.19, -0.1),
 	"seat_back": Vector3(0, -0.19, 0.42), "tacho": Vector3(-0.33, 0.11, -0.55),
-	"door_L": Vector3(-0.77, 0.0, -0.15), "door_R": Vector3(0.77, 0.0, -0.15), "hood": Vector3(0, 0.14, -1.1),
+	"door_L": Vector3(-0.609, 0.012, -0.146), "door_R": Vector3(0.609, 0.012, -0.146), "hood": Vector3(0, -0.004, -1.093),
 }
 
 var model: Node3D
@@ -99,6 +100,7 @@ func _ready() -> void:
 	add_child(model)
 	var inst: Node = GLB.instantiate()
 	model.add_child(inst)
+	model.add_child(UNDERBODY.instantiate())
 	skel = inst.find_child("Skeleton3D", true, false) as Skeleton3D
 	assert(skel != null, "Fiat GLB has no Skeleton3D")
 	for i in 4:
@@ -182,16 +184,32 @@ func mount(slot: String, id: String, state: Dictionary = {}) -> bool:
 	if slot == "battery" and not slot_state[slot].get("extra", {}).has("charge"):
 		set_battery_charge(slot_cap("battery") * 0.7)
 	_update_fluid_mass()
-	if Data.part(id).get("kind", "") == "door":
-		# hinge on the front edge of the door; leaf extends rearwards (+Z); left door swings out toward -X
+	var kind: String = Data.part(id).get("kind", "")
+	if kind == "door" or kind == "hood":
+		# doors hinge on their front edge (leaf rearwards, +Z) and swing out sideways; the front lid hinges on its rear
+		# edge by the windscreen (leaf forwards, -Z) and lifts. The model is the left door; the right one is mirrored.
 		var hd := HingedDoor.new()
 		hd.slot = slot
-		hd.label = "car door"
-		hd.max_angle = deg_to_rad(70.0)
-		hd.side = -1.0 if slot == "door_L" else 1.0
-		hd.position = slot_local_pos(slot) + Vector3(0, 0, -0.5)
-		hd.add_child(PartVisual.build(id, true))
+		var hinge: Vector3 = Data.part(id).get("hinge", Vector3.ZERO)
+		var vis := PartVisual.build(id, true)
+		if kind == "hood":
+			hd.label = "hood"
+			hd.axis = "x"
+			hd.max_angle = deg_to_rad(60.0)
+			hd.side = 1.0
+		else:
+			hd.label = "car door"
+			hd.max_angle = deg_to_rad(70.0)
+			hd.side = -1.0 if slot == "door_L" else 1.0
+			if slot == "door_R":
+				hinge.x = -hinge.x
+				vis.scale.x = -1.0
+		hd.position = slot_local_pos(slot) + hinge
+		hd.add_child(vis)
 		add_child(hd)
+		if painted:
+			for mi in vis.find_children("*", "MeshInstance3D", true, false):
+				_tint(mi, body_paint)
 		slot_nodes[slot] = hd
 		hd.set_open(float(slot_state[slot].get("extra", {}).get("open", 0.0)))
 	elif not slot.begins_with("wheel_"):
@@ -522,16 +540,28 @@ func cycle_paint() -> void:
 ## Tints the body: replaces the baked red albedo with a flat colour but keeps normal/roughness/clearcoat.
 func set_paint(c: Color) -> void:
 	body_paint = c
+	painted = true
 	var body := skel.get_node_or_null("Body") as MeshInstance3D
-	if body == null:
+	if body != null:
+		_tint(body, c)
+	for slot in slot_nodes:
+		if slot_nodes[slot] is HingedDoor:
+			for mi in (slot_nodes[slot] as Node).find_children("*", "MeshInstance3D", true, false):
+				_tint(mi, c)
+
+var painted := false
+
+## Paint colour on every car-paint surface of one mesh (the body, or a mounted door / hood cut from the same model).
+func _tint(mi: MeshInstance3D, c: Color) -> void:
+	if mi.mesh == null:
 		return
-	for i in body.mesh.get_surface_count():
-		var m := body.mesh.surface_get_material(i) as StandardMaterial3D
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
 		if m != null and m.resource_name.find("Car_paint") >= 0:
 			var dup := m.duplicate() as StandardMaterial3D
 			dup.albedo_texture = null
 			dup.albedo_color = c
-			body.set_surface_override_material(i, dup)
+			mi.set_surface_override_material(i, dup)
 
 # ------------------------------------------------------------------ windows (sledgehammer / bullets)
 var windows_broken := false

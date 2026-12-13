@@ -293,8 +293,8 @@ func do_interact() -> void:
 				pickup(p)
 			return
 		var slot := v.nearest_slot(look.position, 0.9, "", true)
-		if slot != "" and v.slot_kind(slot) == "door" and not Input.is_key_pressed(KEY_SHIFT):
-			hold_door(v.door_for_slot(slot))   # F holds a mounted door; Shift+F removes it
+		if slot != "" and v.slot_kind(slot) in ["door", "hood"] and not Input.is_key_pressed(KEY_SHIFT):
+			hold_door(v.door_for_slot(slot))   # F holds a mounted door or hood; Shift+F removes it
 			return
 		if slot != "":
 			var r := v.unmount(slot)
@@ -699,8 +699,8 @@ func _update_prompt() -> void:
 				var s := v.nearest_slot(look.position, 0.9, "", true)
 				t = "[Q] get in   [RMB hold] push"
 				if s != "":
-					if v.slot_kind(s) == "door":
-						t = "[F] hold the door (wheel opens/closes)   [Shift+F] remove it   " + t
+					if v.slot_kind(s) in ["door", "hood"]:
+						t = "[F] hold the %s (wheel opens/closes)   [Shift+F] remove it   " % v.slot_kind(s) + t
 					else:
 						t = "[F] remove %s   " % Data.part(v.parts[s]).get("name", s) + t
 		elif look_collider.has_method("get_prompt"):

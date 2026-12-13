@@ -108,5 +108,62 @@ func _initialize() -> void:
 		await physics_frame
 	check(pl.global_position.x > 1.0 and pl.global_position.y > 2.3, "player walks from the shelf into the crawl space (%s)" % pl.global_position)
 
+
+	print("-- Fiat doors, hood and floor")
+	var car: Vehicle = main.vehicle
+	var body_tris := 0
+	for mi in car.model.find_children("Body*", "MeshInstance3D", true, false):
+		var m: Mesh = (mi as MeshInstance3D).mesh
+		for si in m.get_surface_count():
+			var arr := m.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			for t in range(0, idx.size(), 3):
+				if (v[idx[t + 1]] - v[idx[t]]).cross(v[idx[t + 2]] - v[idx[t]]).length() > 1e-9:
+					body_tris += 1
+	check(body_tris > 20000 and body_tris < 30000, "body shell has the doors and hood cut out (%d live triangles, was 34459)" % body_tris)
+	var under := car.model.find_children("*", "MeshInstance3D", true, false).filter(
+		func(n): return (n as MeshInstance3D).mesh.get_surface_count() > 0 and String((n as MeshInstance3D).mesh.surface_get_material(0).resource_name).begins_with("Fiat_Underbody"))
+	check(under.size() > 0, "floor pan and wheel wells are part of the car")
+	for s in ["door_L", "door_R", "hood"]:
+		if car.parts.has(s):
+			car.unmount(s)
+	await physics_frame
+	check(car.mount("hood", "hood_fiat") and car.door_for_slot("hood") != null, "hood mounts as a hinged lid")
+	var hood := car.door_for_slot("hood")
+	var front := func() -> float:
+		var aabb := AABB()
+		var first := true
+		for mi in hood.find_children("*", "MeshInstance3D", true, false):
+			var b: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+			aabb = b if first else aabb.merge(b)
+			first = false
+		return aabb.end.y
+	var shut_top: float = front.call()
+	hood.set_open(1.0)
+	var open_top: float = front.call()
+	check(open_top > shut_top + 0.35, "opening the hood lifts its front edge (%.2f -> %.2f)" % [shut_top, open_top])
+	hood.set_open(0.0)
+	check(car.mount("door_L", "door_fiat") and car.mount("door_R", "door_fiat"), "both doors mount")
+	var dl := car.door_for_slot("door_L")
+	var dr2 := car.door_for_slot("door_R")
+	check(dl.position.x < -0.5 and dr2.position.x > 0.5 and absf(dl.position.x + dr2.position.x) < 0.01, "doors hang on opposite sides, mirrored (%.2f, %.2f)" % [dl.position.x, dr2.position.x])
+	var cx := func(d: Node3D) -> float:
+		var sum := 0.0
+		var n := 0
+		for mi in d.find_children("*", "MeshInstance3D", true, false):
+			sum += car.to_local(((mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()).get_center()).x
+			n += 1
+		return sum / maxf(n, 1)
+	var l0: float = cx.call(dl)
+	var r0: float = cx.call(dr2)
+	dl.set_open(1.0)
+	dr2.set_open(1.0)
+	var l1: float = cx.call(dl)
+	var r1: float = cx.call(dr2)
+	check(l1 < l0 - 0.2 and r1 > r0 + 0.2, "both doors swing outwards (left %.2f -> %.2f, right %.2f -> %.2f)" % [l0, l1, r0, r1])
+	dl.set_open(0.0)
+	dr2.set_open(0.0)
+
 	print("DONE fails=%d" % fails)
 	quit(1 if fails > 0 else 0)
