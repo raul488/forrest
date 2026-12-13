@@ -34,7 +34,14 @@ var lunge := 0.0
 var rig: Node3D
 var legs: Array[Node3D] = []
 var arms: Array[Node3D] = []
+var anim: AnimationPlayer             # set when the Blender model (assets/parts/zombie.glb) is used
 var _last := Vector3.ZERO
+
+const MODEL := "res://assets/parts/zombie.glb"
+const WALK_REF := 1.1                 # m/s at which the authored walk cycle has no foot sliding
+static var _model: PackedScene
+static var _model_tried := false
+static var _mats := {}                # variant tint key -> [cloth, skin] materials, shared between zombies
 
 func _ready() -> void:
 	collision_layer = Data.L_ZOMBIE
@@ -52,6 +59,10 @@ func _ready() -> void:
 	add_child(cs)
 	rig = Node3D.new()
 	add_child(rig)
+	if _build_model(r):
+		wander_t = r.randf_range(0.0, 3.0)
+		_last = global_position
+		return
 	var skin := Color(0.5, 0.62, 0.46).lerp(Color(0.62, 0.58, 0.5), r.randf())
 	var shirt := Color.from_hsv(r.randf(), r.randf_range(0.1, 0.4), r.randf_range(0.2, 0.45))
 	var pants := Color(0.15, 0.15, 0.2).lerp(Color(0.3, 0.25, 0.18), r.randf())
@@ -71,6 +82,41 @@ func _ready() -> void:
 		legs.append(leg)
 	wander_t = r.randf_range(0.0, 3.0)
 	_last = global_position
+
+## The rigged Blender zombie (build_zombie.py). Returns false when the model is missing so the box body is used.
+func _build_model(r: RandomNumberGenerator) -> bool:
+	if not _model_tried:
+		_model_tried = true
+		if ResourceLoader.exists(MODEL):
+			_model = load(MODEL) as PackedScene
+	if _model == null:
+		return false
+	var m := _model.instantiate()
+	rig.add_child(m)
+	anim = m.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if anim == null:
+		m.queue_free()
+		return false
+	for n in ["idle", "walk"]:
+		if anim.has_animation(n):
+			anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	# per-zombie look: one of 8 clothing tints x 3 skin tones, materials shared by every zombie with the same look
+	var key := (variant % 8) * 3 + int(r.randi() % 3)
+	var mi := m.find_child("Zombie", true, false) as MeshInstance3D
+	if mi != null and mi.mesh != null and mi.mesh.get_surface_count() >= 2:
+		if not _mats.has(key):
+			var t := RandomNumberGenerator.new()
+			t.seed = key * 104729 + 7
+			var cloth := (mi.mesh.surface_get_material(0) as BaseMaterial3D).duplicate() as BaseMaterial3D
+			cloth.albedo_color = Color.from_hsv(t.randf(), t.randf_range(0.15, 0.45), t.randf_range(0.7, 1.0))
+			var skin := (mi.mesh.surface_get_material(1) as BaseMaterial3D).duplicate() as BaseMaterial3D
+			skin.albedo_color = [Color(1, 1, 1), Color(1.0, 0.93, 0.88), Color(0.88, 0.95, 0.86)][key % 3]
+			_mats[key] = [cloth, skin]
+		mi.set_surface_override_material(0, _mats[key][0])
+		mi.set_surface_override_material(1, _mats[key][1])
+	anim.play("idle")
+	anim.seek(r.randf_range(0.0, 2.0), true)     # out of step with its neighbours
+	return true
 
 func _box(pos: Vector3, size: Vector3, c: Color, parent: Node3D) -> void:
 	var mi := MeshInstance3D.new()
@@ -94,6 +140,8 @@ func _physics_process(dt: float) -> void:
 	var tp := target.global_position
 	var dist := global_position.distance_to(tp)
 	visible = dist < ACTIVE + 15.0
+	if anim != null:
+		anim.active = visible
 	if dist > ACTIVE:
 		return
 	attack_cd = maxf(attack_cd - dt, 0.0)
@@ -160,6 +208,9 @@ func _sees(tp: Vector3) -> bool:
 func _claw() -> void:
 	attack_cd = 1.1
 	lunge = 1.0
+	if anim != null:
+		anim.speed_scale = 1.0
+		anim.play("attack", 0.1)
 	var v := target.seated
 	if v != null and v.linear_velocity.length() > 5.0:
 		return                          # you cannot be clawed through a car doing 18+ km/h
@@ -180,6 +231,20 @@ func _run_over() -> void:
 			return
 
 func _animate(dt: float, spd: float) -> void:
+	if anim != null:
+		anim.active = visible
+		if anim.current_animation == "attack" and anim.is_playing():
+			return
+		if spd > 0.25:
+			if anim.current_animation != "walk":
+				anim.play("walk", 0.25)
+			anim.speed_scale = clampf(spd / WALK_REF, 0.5, 3.2)
+		else:
+			if anim.current_animation != "idle":
+				anim.play("idle", 0.35)
+			anim.speed_scale = 1.0
+		rig.rotation.x = 0.0
+		return
 	anim_t += dt * (2.0 + spd * 2.2)
 	var sw := sin(anim_t) * clampf(spd * 0.5, 0.0, 0.9)
 	legs[0].rotation.x = sw
@@ -212,7 +277,12 @@ func die() -> void:
 		c.global_position = global_position + Vector3(0, 0.6, 0)
 	died.emit(self)
 	var tw := create_tween()
-	tw.tween_property(rig, "rotation:x", -PI * 0.5, 0.45)
-	tw.tween_property(rig, "position:y", 0.12, 0.2)
+	if anim != null:
+		anim.speed_scale = 1.0
+		anim.active = true
+		anim.play("die", 0.12)
+	else:
+		tw.tween_property(rig, "rotation:x", -PI * 0.5, 0.45)
+		tw.tween_property(rig, "position:y", 0.12, 0.2)
 	tw.tween_interval(10.0)
 	tw.tween_callback(queue_free)

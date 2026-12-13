@@ -73,3 +73,11 @@ Debug: `--demo=combat --equip=N --fire`. Tests: `run_tests.gd -- --only=6` runs 
 | `MeshBuilder.gd` | `build(mesh)` appends a surface |
 | `Tex.gd` | brick/planks/concrete/grass now return ambientCG PBR (procedural fallback if missing) |
 Tests: `test_daynight.gd` (37), `test_trailer_bike.gd` (33), `test_save.gd` (18). Debug args: `--lights`, `--bike`, `--time=`, `--day-speed=`.
+
+## Zombie model (Dec 13, 2026)
+| file | role |
+|---|---|
+| `assets_source/prep_zombie_tex.py` | writes `tex/ZombieSkin_512_*` (procedural) and `tex/ZombieCloth_512_*` (Fabric087 + grime/blood) |
+| `assets_source/build_zombie.py` | Blender script: mesh, rig, weights, actions, saves `forrest_zombie.blend`, exports `assets/parts/zombie.glb` |
+| `Zombie.gd` | + `_build_model()`, `anim` (AnimationPlayer), static model/material cache; box rig only as fallback |
+Tests: run_tests "phase 6: zombie model" (11 checks) → 416 total.
