@@ -1,13 +1,18 @@
 # Forrest
 
 An endless procedural Polish forest, pure survival, with a disassembled **Fiat 126p** in the garage of your starter house.
-Distance travelled is the score. Built with **Godot 4.7** (Compatibility renderer, GDScript only), metres everywhere.
+Distance travelled is the score. Built with **Godot 4.7+** (tested with 4.8; Compatibility renderer, GDScript only), metres everywhere.
 
 ## Run
 ```
-flatpak run --filesystem=home org.godotengine.Godot --path ForrestGame        # or open the folder in Godot 4.x and press F5
+godot --path ForrestGame                 # or open the folder in the Godot editor and press F5
 ```
-Headless tests: `godot --headless --path ForrestGame --fixed-fps 60 -s tests/run_tests.gd` (`-- --only=5|6` for one phase), plus `tests/test_save.gd`.
+Headless tests (run `godot --headless --path ForrestGame --import` once first):
+```
+godot --headless --path ForrestGame --fixed-fps 60 -s tests/run_tests.gd        # core checks (-- --only=5|6 for one phase)
+godot --headless --path ForrestGame --fixed-fps 60 -s tests/test_acceptance.gd  # full walk-through: build the Fiat, drive, save, load
+```
+Also `tests/test_save.gd`, `test_trailer_bike.gd`, `test_car_stance.gd`, `test_part_models.gd` and `test_weapon_models.gd`. `tests/perf_drive.gd` times world streaming on a fast drive.
 
 ## Controls
 | Key | Action |
@@ -49,7 +54,7 @@ Glock 17, Remington 870, Revolver, Scorpion SMG, Rocket Launcher (found in build
 - See `SPEC_NOTES.md` for every interpretation made where the notes were silent or contradictory.
 
 ## Credits
-- Vehicle model: **"Polski Fiat (Fiat 126p)" by Martin Trafas (Bexxie)**, Sketchfab, https://sketchfab.com/3d-models/polski-fiat-fiat-126p-edc1b9d866484e048b4c54d917cca900 — licence **CC BY 4.0** — *modified: decimated, materials merged, rigged, textures recompressed.*
+- Vehicle model: **"Polski Fiat (Fiat 126p)" by Martin Trafas (Bexxie)**, Sketchfab, https://sketchfab.com/3d-models/polski-fiat-fiat-126p-edc1b9d866484e048b4c54d917cca900 — licence **CC BY 4.0** — *modified: decimated, materials merged, rigged, textures recompressed, front wheels straightened.*
 - Textures: PBR sets from [ambientCG.com](https://ambientcg.com), **CC0 1.0** (see `assets/textures/`).
 - Weapons, parts, the zombie and buildings: authored for this game with Blender (MifBlender, `assets_source/build_zombie.py`, `assets_source/build_parts.py`) and procedural GDScript. Zombie skin texture: procedural, own work; zombie clothes and back seat: ambientCG Fabric087; seat trim and first-person gloves (`assets_source/build_hands.py`): Leather037; first-person sleeves: Fabric087; radiator cores: CorrugatedSteel007A (all CC0).
 - Built with [Godot Engine](https://godotengine.org) (MIT) and Blender.
