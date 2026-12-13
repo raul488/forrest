@@ -172,8 +172,6 @@ def build_mesh():
 
     def head_col(i, a, p):
         front = p.y > 0.07
-        if p.z > 1.80:                                            # matted hair
-            return mix(DIRT, (0.18, 0.16, 0.14), 0.7)
         if front and 1.645 < p.z < 1.685 and abs(p.x) < 0.045:
             return MOUTH
         if front and 1.725 < p.z < 1.77 and 0.012 < abs(p.x) < 0.07:
@@ -186,17 +184,13 @@ def build_mesh():
                [(0.004, 0.004), (0.014, 0.012), (0.012, 0.010), (0.003, 0.003)], 6, ["head"], lambda i: SKINM,
                lambda i, a, p: EYE, side=V((1, 0, 0)))
 
-    # face: nose, brow ridge, ears
+    # face: nose, brow ridge (no ears or hair patch, by request)
     B.loft([(0, 0.100, 1.745), (0, 0.112, 1.728), (0, 0.120, 1.708), (0, 0.116, 1.698)],
            [(0.010, 0.010), (0.013, 0.012), (0.016, 0.011), (0.008, 0.006)], 6, ["head"], lambda i: SKINM,
            lambda i, a, p: mix(SKIN, MOUTH, 0.25) if i == 3 else SKIN, side=V((1, 0, 0)))
     B.loft([(-0.07, 0.086, 1.772), (-0.035, 0.104, 1.782), (0.0, 0.108, 1.776), (0.035, 0.104, 1.782), (0.07, 0.086, 1.772)],
            [(0.008, 0.008), (0.013, 0.010), (0.010, 0.009), (0.013, 0.010), (0.008, 0.008)], 6, ["head"], lambda i: SKINM,
            lambda i, a, p: mix(SKIN, (0.30, 0.26, 0.28), 0.3), side=V((0, 0, 1)))
-    for sx in (1.0, -1.0):
-        B.loft([(0.086 * sx, 0.0, 1.745), (0.104 * sx, -0.012, 1.75), (0.110 * sx, -0.02, 1.758)],
-               [(0.028, 0.008), (0.032, 0.007), (0.024, 0.005)], 6, ["head"], lambda i: SKINM,
-               lambda i, a, p: mix(SKIN, MOUTH, 0.2), side=V((0, 0, 1)))
 
     # ---- arms: short torn sleeve, bare forearm, claw hand
     for side, sx in (("R", 1.0), ("L", -1.0)):

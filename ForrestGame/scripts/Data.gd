@@ -69,8 +69,8 @@ const PARTS := {
 	"bat_large": {"name": "Heavy battery pack", "kind": "battery", "mass": 60.0, "cap": 600.0},
 	# wheels/tyres: ratio = tyre diameter / 0.5 m (rev-limiter formula), radius in m, grip multiplier
 	"tyre_fiat": {"name": "Fiat wheel + tyre", "kind": "wheel", "mass": 14.5, "ratio": 1.0, "radius": 0.25, "grip": 1.0},
-	"tyre_off": {"name": "Off-road wheel + tyre", "kind": "wheel", "mass": 22.0, "ratio": 1.2, "radius": 0.30, "grip": 1.15},
-	"tyre_small": {"name": "Small wheel + tyre", "kind": "wheel", "mass": 10.0, "ratio": 0.85, "radius": 0.21, "grip": 0.9},
+	"tyre_off": {"name": "Off-road wheel + tyre", "kind": "wheel", "mass": 22.0, "ratio": 1.2, "radius": 0.30, "grip": 1.15, "size": Vector3(0.6, 0.24, 0.6)},
+	"tyre_small": {"name": "Small wheel + tyre", "kind": "wheel", "mass": 10.0, "ratio": 0.85, "radius": 0.21, "grip": 0.9, "size": Vector3(0.42, 0.16, 0.42)},
 	# misc
 	"seat_front": {"name": "Front seat", "kind": "seat", "mass": 12.0},
 	"seat_back": {"name": "Back seat", "kind": "seat", "mass": 16.0},
