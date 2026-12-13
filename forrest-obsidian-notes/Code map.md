@@ -87,6 +87,6 @@ Tests: run_tests "phase 6: zombie model" (11 checks) → 416 total.
 |---|---|
 | `assets_source/build_parts.py` | Blender script: 18 part models, `fit()` to `PartVisual.extents`, exports `assets/parts/<id>.glb`, saves `forrest_car_parts.blend`; `blender -b -P build_parts.py [-- id id]` |
 | `assets_source/prep_textures.py` | + Leather037, Fabric087, CorrugatedSteel007A at 512; `python3 prep_textures.py <Set>` packs only the named sets |
-| `tests/test_part_models.gd` | per part: one mesh, ≤2 textured tinted materials, ≤7k tris, AABB == extents and centred, seat back and tacho face +Z; loose wheel sizes match their radius |
+| `tests/test_part_models.gd` | 24 parts, 173 checks; per part: one mesh, ≤2 textured tinted materials, ≤7k tris, AABB == extents and centred, seat back and tacho face +Z; loose wheel sizes match their radius |
 | `tests/shot_parts.gd` | screenshot helper for part GLBs (not a test) |
 | `Data.gd` | `tyre_off` / `tyre_small` got a `size` |

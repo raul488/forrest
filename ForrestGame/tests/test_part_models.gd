@@ -5,7 +5,8 @@ extends SceneTree
 ## slot ghosts still line up), seat backrest and tacho dial face +Z.
 ## Run: godot --headless --path ForrestGame -s tests/test_part_models.gd
 const IDS := ["eng_diesel", "eng_v8", "eng_electric", "gb_fiat4", "gb_5", "gb_ev", "rad_low", "rad_med", "rad_high",
-	"bat_small", "bat_large", "tyre_fiat", "tyre_off", "tyre_small", "seat_back", "tank_fiat", "tacho", "coolcan"]
+	"bat_small", "bat_large", "tyre_fiat", "tyre_off", "tyre_small", "seat_back", "tank_fiat", "tacho", "coolcan",
+	"eng_fiat650", "seat_front", "gascan", "oilcan", "bigcan", "spout"]
 const MAX_TRIS := 7000
 var fails := 0
 var passes := 0
@@ -89,6 +90,6 @@ func check(id: String) -> void:
 	report(box.get_center().length() < 0.006, "%s: centred on the origin (%.3f %.3f %.3f)" % [id, box.get_center().x, box.get_center().y, box.get_center().z])
 	if id == "tacho":
 		report(bright_n > 0 and bright_z / bright_n > 0.0, "tacho: white ticks on the +Z face (towards the driver)")
-	if id == "seat_back":
-		report(top_n > 0 and top_z / top_n > 0.05, "seat_back: backrest at +Z like the front seat")
+	if id == "seat_back" or id == "seat_front":
+		report(top_n > 0 and top_z / top_n > 0.05, id + ": backrest at +Z like the front seat")
 	root.free()

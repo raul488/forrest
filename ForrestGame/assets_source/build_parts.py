@@ -31,11 +31,14 @@ SIZES = {
     "tyre_fiat": (0.19, 0.5, 0.5), "tyre_off": (0.24, 0.6, 0.6), "tyre_small": (0.16, 0.42, 0.42),
     "seat_back": (0.5, 0.5, 0.55), "tank_fiat": (0.6, 0.35, 0.2), "tacho": (0.1, 0.05, 0.1),
     "coolcan": (0.22, 0.14, 0.28),
+    # detail pass on the first (low-poly) props, rebuilt here in the same style
+    "eng_fiat650": (0.5, 0.5, 0.42), "seat_front": (0.5, 0.5, 0.55), "gascan": (0.36, 0.16, 0.46),
+    "oilcan": (0.22, 0.14, 0.28), "bigcan": (0.5, 0.5, 0.8), "spout": (0.05, 0.3, 0.05),
 }
 
 DARK = (0.10, 0.10, 0.11)
 RUST = (0.46, 0.30, 0.22)
-ALU = (0.78, 0.77, 0.74)
+ALU = (0.6, 0.6, 0.57)
 BLACKP = (0.13, 0.13, 0.14)
 ORANGE = (0.95, 0.42, 0.06)
 
@@ -597,6 +600,149 @@ def coolcan():
     m.add(box((0.0, -0.0685, -0.04), (0.15, 0.002, 0.1)), "poly_s", col=(0.95, 0.95, 0.92), tile=0.1, nobevel=True, name="label")
     m.add(box((0.0, -0.0695, -0.04), (0.12, 0.002, 0.02)), "poly_s", col=(0.1, 0.4, 0.75), tile=0.05, nobevel=True, name="label_band")
     m.add(box((0.095, -0.0685, -0.03), (0.012, 0.002, 0.16)), "poly_s", col=(0.25, 0.7, 0.4), tile=0.05, nobevel=True, name="level_window")
+    return m.finish()
+
+
+# ================================================================================================ DETAIL PASS (older props)
+def eng_fiat650():
+    """Fiat 126p 650 cc air-cooled twin: alloy crankcase and sump, two finned iron cylinders and finned heads, black cooling
+    shroud with the round fan housing and alternator on -X, round air filter and carburettor on top, distributor, oil filler,
+    rear silencer and the exhaust pipes."""
+    m = Model("eng_fiat650", mats=("steel", "poly"))
+    BL = (0.1, 0.1, 0.11)
+    m.add(box((0.03, 0, -0.1), (0.3, 0.3, 0.16), 0.03), "poly", col=ALU, tile=0.3, bevel=0.003, name="crankcase")
+    m.add(box((0.03, 0, -0.19), (0.24, 0.26, 0.04), 0.02), "poly", col=(0.62, 0.62, 0.6), tile=0.3, bevel=0.002, name="sump")
+    m.add(join([box((0.03 + i * 0.05 - 0.1, 0, -0.213), (0.012, 0.22, 0.01)) for i in range(5)]), "poly", col=(0.62, 0.62, 0.6), tile=0.1, nobevel=True, name="sump_fins")
+    for y in (-0.06, 0.06):
+        prof = []
+        for k in range(10):
+            z = -0.02 + k * 0.012
+            prof += [(z, 0.052), (z + 0.003, 0.068), (z + 0.007, 0.068), (z + 0.01, 0.052)]
+        m.add(lathe(prof, "z", (0.03, y, 0), 18), "steel", col=(0.3, 0.3, 0.32), tile=0.15, nobevel=True, name="cylinder")
+        m.add(box((0.03, y, 0.12), (0.12, 0.11, 0.04), 0.012), "poly", col=ALU, tile=0.2, bevel=0.002, name="head")
+        m.add(join([box((0.03, y, 0.1 + k * 0.012), (0.13, 0.115, 0.004)) for k in range(3)]), "poly", col=ALU, tile=0.1, nobevel=True, name="head_fins")
+        m.add(cyl((0.1, y, 0.12), 0.007, 0.03, "x", 8), "poly", col=(0.92, 0.92, 0.9), tile=0.05, nobevel=True, name="plug")
+        m.add(tube(bez((0.115, y, 0.12), (0.15, y, 0.12), (0.15, 0.0, 0.17), (0.1, 0.0, 0.18), 6), 0.004, 6), "poly", col=(0.08, 0.08, 0.08), tile=0.05, nobevel=True, name="lead")
+        m.add(tube(bez((0.03, y, 0.1), (0.03, y * 1.6, 0.05), (0.06, y * 2.6, -0.02), (0.12, y * 2.9, -0.1), 6), 0.016, 8), "steel", col=RUST, tile=0.1, nobevel=True, name="ex_pipe")
+    shroud = join(box((-0.13, 0, 0.02), (0.06, 0.32, 0.26), 0.03), box((-0.05, 0, 0.15), (0.16, 0.3, 0.03), 0.01))
+    m.add(shroud, "poly", col=BL, tile=0.3, bevel=0.003, name="shroud")
+    m.add(lathe([(-0.16, 0.0), (-0.16, 0.12), (-0.2, 0.125), (-0.21, 0.12), (-0.21, 0.0)], "x", (0, 0, 0.0), 32), "poly", col=BL, tile=0.3, nobevel=True, name="fan_housing")
+    m.add(join([box((-0.212, 0, 0), (0.004, 0.2, 0.008)) for _ in range(1)] + [rotx(box((-0.212, 0, 0), (0.004, 0.2, 0.008)), a, (0, 0, 0)) for a in (30, 60, 90, 120, 150)]), "poly", col=(0.05, 0.05, 0.05), tile=0.05, nobevel=True, name="grille")
+    m.add(cyl((-0.23, 0, 0), 0.055, 0.04, "x", 18), "steel", col=(0.6, 0.6, 0.6), tile=0.1, nobevel=True, name="alternator")
+    m.add(lathe([(-0.25, 0.0), (-0.25, 0.04), (-0.245, 0.045), (-0.235, 0.045), (-0.235, 0.0)], "x", (0, 0, 0), 16), "steel", col=(0.4, 0.4, 0.42), tile=0.05, nobevel=True, name="pulley")
+    m.add(cyl((0.0, 0, 0.185), 0.03, 0.04, "z", 14), "steel", col=(0.65, 0.62, 0.5), tile=0.1, bevel=0.002, name="carb")
+    m.add(lathe([(0.205, 0.0), (0.205, 0.1), (0.21, 0.105), (0.235, 0.105), (0.24, 0.1), (0.24, 0.0)], "z", (0.0, 0, 0), 28), "poly", col=BL, tile=0.3, nobevel=True, name="air_filter")
+    m.add(lathe([(0.241, 0.02), (0.247, 0.015), (0.247, 0.0)], "z", (0.0, 0, 0), 8), "steel", col=(0.8, 0.8, 0.82), tile=0.05, nobevel=True, name="wing_nut")
+    m.add(cyl((0.12, 0.0, 0.19), 0.022, 0.05, "z", 12), "poly", col=(0.12, 0.12, 0.12), tile=0.05, bevel=0.002, name="distributor")
+    m.add(cyl((0.17, -0.1, -0.02), 0.02, 0.05, "z", 12), "poly", col=(0.85, 0.7, 0.1), tile=0.05, bevel=0.002, name="oil_filler")
+    m.add(lathe([(-0.19, 0.0), (-0.19, 0.045), (-0.17, 0.055), (0.17, 0.055), (0.19, 0.045), (0.19, 0.0)], "y", (0.16, 0, -0.14), 18), "steel", col=RUST, tile=0.2, nobevel=True, name="silencer")
+    m.add(tube([(0.16, -0.19, -0.14), (0.16, -0.24, -0.15)], 0.014, 8), "steel", col=RUST, tile=0.05, nobevel=True, name="tailpipe")
+    return m.finish()
+
+
+def seat_front():
+    """Front bucket seat (backrest at -Y = Godot +Z): pleated fabric insert, leatherette bolsters and trim, reclined back
+    with a headrest, steel runners and the recline lever."""
+    m = Model("seat_front", mats=("fabric", "leather"))
+    F = (0.48, 0.20, 0.16)
+    L = (0.20, 0.10, 0.08)
+    m.add(box((0, 0.04, -0.16), (0.36, 0.40, 0.09), 0.035), "fabric", col=F, tile=0.25, bevel=0.003, segs=2, name="cushion")
+    m.add(join([box((sx * 0.2, 0.04, -0.15), (0.06, 0.42, 0.12), 0.025) for sx in (-1, 1)]), "leather", col=L, tile=0.25, bevel=0.003, segs=2, name="cushion_bolster")
+    m.add(join([box((-0.09 + i * 0.06, 0.04, -0.113), (0.005, 0.38, 0.005)) for i in range(4)]), "leather", col=(0.12, 0.06, 0.05), tile=0.1, nobevel=True, name="pleats")
+    back = box((0, -0.18, 0.06), (0.34, 0.09, 0.38), 0.035)
+    bol = join([box((sx * 0.2, -0.18, 0.06), (0.06, 0.11, 0.39), 0.025) for sx in (-1, 1)])
+    hr = box((0, -0.19, 0.31), (0.24, 0.07, 0.11), 0.03)
+    rotx(back, -10, (0, -0.18, -0.14)); rotx(bol, -10, (0, -0.18, -0.14)); rotx(hr, -10, (0, -0.18, -0.14))
+    m.add(back, "fabric", col=F, tile=0.25, bevel=0.003, segs=2, name="backrest")
+    m.add(join(bol, hr), "leather", col=L, tile=0.25, bevel=0.003, segs=2, name="back_bolster")
+    pl = join([box((-0.09 + i * 0.06, -0.133, 0.06), (0.005, 0.005, 0.34)) for i in range(4)])
+    rotx(pl, -10, (0, -0.18, -0.14))
+    m.add(pl, "leather", col=(0.12, 0.06, 0.05), tile=0.1, nobevel=True, name="back_pleats")
+    for sx in (-1, 1):
+        m.add(box((sx * 0.17, 0.0, -0.255), (0.03, 0.48, 0.02), 0.005), "leather", col=(0.08, 0.08, 0.08), tile=0.1, bevel=0.001, name="runner")
+        m.add(join([box((sx * 0.17, y, -0.225), (0.02, 0.02, 0.05)) for y in (-0.15, 0.18)]), "leather", col=(0.08, 0.08, 0.08), tile=0.05, nobevel=True, name="leg")
+    m.add(tube([(0.235, -0.12, -0.13), (0.245, -0.05, -0.14), (0.245, 0.0, -0.15)], 0.007, 6), "leather", col=(0.05, 0.05, 0.05), tile=0.05, nobevel=True, name="lever")
+    return m.finish()
+
+
+def gascan():
+    """20 L-style jerry can, red paint: body with the X pressings and centre seam, three top handles, spout with a hinged
+    cap and lever, breather."""
+    m = Model("gascan", mats=("poly", "steel"))
+    R = (0.72, 0.08, 0.06)
+    m.add(box((0, 0, -0.035), (0.34, 0.15, 0.37), 0.03), "poly", col=R, tile=0.3, bevel=0.004, segs=2, name="body")
+    m.add(box((0, 0, -0.035), (0.35, 0.012, 0.38), 0.03), "poly", col=(0.6, 0.06, 0.05), tile=0.3, bevel=0.001, name="seam")
+    for sy in (-1, 1):
+        for a in (40, -40):
+            x = box((0, sy * 0.076, -0.035), (0.03, 0.006, 0.4))
+            roty(x, a, (0, sy * 0.076, -0.035))
+            m.add(x, "poly", col=(0.62, 0.06, 0.05), tile=0.1, nobevel=True, name="x_press")
+        m.add(box((0, sy * 0.076, -0.035), (0.29, 0.004, 0.32), 0.02), "poly", col=(0.66, 0.07, 0.05), tile=0.2, nobevel=True, name="panel")
+    for x in (-0.1, 0.0, 0.1):
+        m.add(join(box((x, 0, 0.185), (0.026, 0.024, 0.06), 0.008), box((x, 0, 0.21), (0.03, 0.03, 0.012), 0.005)), "poly", col=R, tile=0.1, bevel=0.002, name="handle")
+    m.add(box((0, 0, 0.21), (0.24, 0.03, 0.012), 0.005), "poly", col=R, tile=0.1, bevel=0.002, name="handle_bar")
+    m.add(cyl((0.135, 0, 0.17), 0.022, 0.04, "z", 16), "steel", col=(0.55, 0.55, 0.57), tile=0.05, nobevel=True, name="neck")
+    m.add(lathe([(0.19, 0.0), (0.19, 0.027), (0.2, 0.027), (0.205, 0.02), (0.205, 0.0)], "z", (0.135, 0, 0), 16), "poly", col=R, tile=0.05, nobevel=True, name="cap")
+    m.add(tube([(0.11, 0, 0.2), (0.09, 0, 0.215), (0.06, 0, 0.215)], 0.004, 6), "steel", col=(0.55, 0.55, 0.57), tile=0.05, nobevel=True, name="lever")
+    m.add(cyl((-0.14, 0, 0.16), 0.008, 0.01, "z", 8), "steel", col=(0.4, 0.4, 0.42), tile=0.05, nobevel=True, name="breather")
+    return m.finish()
+
+
+def oilcan():
+    """5 L engine oil bottle, yellow HDPE: shouldered body with a moulded grip and through-hole, offset neck and black cap,
+    graduated level window and a two-tone label."""
+    m = Model("oilcan", mats=("poly", "poly_s"))
+    Y = (0.9, 0.72, 0.08)
+    rings = []
+    for (z, w, d, r) in ((-0.14, 0.2, 0.12, 0.02), (-0.135, 0.215, 0.135, 0.025), (0.05, 0.215, 0.135, 0.03), (0.09, 0.2, 0.125, 0.035),
+                         (0.105, 0.17, 0.11, 0.04)):
+        rings.append(rrect(V((0, 0, z)), V((1, 0, 0)), V((0, 1, 0)), w, d, r, 3))
+    body = loft(rings)
+    m.add(body, "poly", col=Y, tile=0.15, cut=[box((0.05, 0, 0.06), (0.06, 0.2, 0.05), 0.012)], bevel=0.002, name="body")
+    m.add(box((0.05, 0, 0.115), (0.12, 0.028, 0.03), 0.01), "poly", col=Y, tile=0.1, bevel=0.002, name="grip")
+    m.add(cyl((-0.065, 0, 0.115), 0.019, 0.025, "z", 16), "poly", col=Y, tile=0.05, nobevel=True, name="neck")
+    m.add(lathe([(0.0, 0.024), (0.022, 0.024), (0.026, 0.019), (0.026, 0.0)], "z", (-0.065, 0, 0.114), 18, rmod=lambda a: 1.0 + 0.05 * (cos(16 * a) > 0)), "poly_s", col=(0.06, 0.06, 0.06), tile=0.05, nobevel=True, name="cap")
+    m.add(box((0.0, -0.0685, -0.04), (0.16, 0.002, 0.11)), "poly_s", col=(0.1, 0.1, 0.12), tile=0.1, nobevel=True, name="label")
+    m.add(box((0.0, -0.0695, -0.01), (0.14, 0.002, 0.025)), "poly_s", col=(0.85, 0.1, 0.08), tile=0.05, nobevel=True, name="label_band")
+    m.add(box((-0.095, -0.0685, -0.03), (0.012, 0.002, 0.17)), "poly_s", col=(0.95, 0.85, 0.4), tile=0.05, nobevel=True, name="level_window")
+    m.add(join([box((-0.095, -0.0695, -0.1 + k * 0.035), (0.016, 0.002, 0.002)) for k in range(5)]), "poly_s", col=(0.1, 0.1, 0.1), tile=0.02, nobevel=True, name="level_marks")
+    return m.finish()
+
+
+def bigcan():
+    """200 L-style steel drum (blue paint, axis Z): rolled chimes top and bottom, two rolling hoops, lid with a 2" and a
+    3/4" bung, worn paint at the hoops and a stencil band."""
+    m = Model("bigcan", mats=("poly", "steel"))
+    B = (0.12, 0.25, 0.55)
+    prof = [(-0.4, 0.0), (-0.39, 0.235), (-0.385, 0.24), (-0.395, 0.25), (-0.38, 0.25), (-0.37, 0.24)]
+    for zc in (-0.13, 0.13):
+        prof += [(zc - 0.02, 0.24), (zc - 0.01, 0.252), (zc + 0.01, 0.252), (zc + 0.02, 0.24)]
+    prof += [(0.37, 0.24), (0.38, 0.25), (0.395, 0.25), (0.385, 0.24), (0.39, 0.235), (0.39, 0.0)]
+    m.add(lathe(prof, "z", (0, 0, 0), 40), "poly", col=B, tile=0.4, nobevel=True, name="drum")
+    for zc in (-0.13, 0.13, -0.39, 0.39):
+        m.add(lathe([(zc - 0.006, 0.247), (zc - 0.006, 0.2525), (zc + 0.006, 0.2525), (zc + 0.006, 0.247)], "z", (0, 0, 0), 40, closed=True), "steel", col=(0.5, 0.5, 0.52), tile=0.2, nobevel=True, name="wear")
+    m.add(lathe([(0.0, 0.2405), (0.0, 0.2415), (0.08, 0.2415), (0.08, 0.2405)], "z", (0, 0, -0.05), 40, closed=True, rmod=lambda a: 1.0 if a < 2.0 else 0.0) if False else
+          lathe([(-0.06, 0.2405), (-0.06, 0.2415), (0.04, 0.2415), (0.04, 0.2405)], "z", (0, 0, 0), 40, closed=True), "poly", col=(0.9, 0.9, 0.88), tile=0.2, nobevel=True, name="stencil_band")
+    for (x, y, r) in ((0.15, 0.04, 0.03), (-0.14, -0.06, 0.016)):
+        m.add(lathe([(0.39, r * 1.3), (0.398, r * 1.3), (0.4, r), (0.4, 0.0)], "z", (x, y, 0), 8 if r > 0.02 else 6), "steel", col=(0.55, 0.55, 0.57), tile=0.05, nobevel=True, name="bung")
+    return m.finish()
+
+
+def spout():
+    """Flexible fuel spout (along Y): bayonet fitting with two lugs and a seal, corrugated flexible hose, rigid metal tube
+    and a nozzle with a breather tube."""
+    m = Model("spout", mats=("steel", "poly"))
+    m.add(lathe([(-0.15, 0.0), (-0.15, 0.024), (-0.135, 0.025), (-0.12, 0.02), (-0.12, 0.0)], "y", (0, 0, 0), 18), "steel", col=(0.6, 0.6, 0.62), tile=0.05, nobevel=True, name="fitting")
+    m.add(join([box((sx * 0.025, -0.14, 0), (0.008, 0.012, 0.01)) for sx in (-1, 1)]), "steel", col=(0.5, 0.5, 0.52), tile=0.02, nobevel=True, name="lugs")
+    prof = [(-0.12, 0.0), (-0.12, 0.013)]
+    for k in range(18):
+        y = -0.12 + k * 0.007
+        prof += [(y + 0.0035, 0.016), (y + 0.007, 0.013)]
+    prof += [(prof[-1][0], 0.0)]
+    m.add(lathe(prof, "y", (0, 0, 0), 12), "poly", col=(0.12, 0.12, 0.12), tile=0.05, nobevel=True, name="flex")
+    m.add(cyl((0, 0.06, 0), 0.011, 0.12, "y", 12), "steel", col=(0.7, 0.7, 0.72), tile=0.05, nobevel=True, name="tube")
+    m.add(lathe([(0.12, 0.011), (0.135, 0.009), (0.15, 0.007), (0.15, 0.0)], "y", (0, 0, 0), 12), "steel", col=(0.7, 0.7, 0.72), tile=0.05, nobevel=True, name="nozzle")
+    m.add(cyl((0, 0.02, 0.013), 0.003, 0.18, "y", 6), "poly", col=(0.2, 0.2, 0.2), tile=0.05, nobevel=True, name="breather")
     return m.finish()
 
 
