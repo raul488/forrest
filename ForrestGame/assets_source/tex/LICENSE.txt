@@ -1,3 +1,0 @@
-Textures in this folder are derived (channel-packed / resized / hue-shifted) from ambientCG.com PBR sets
-(Metal038, Metal054A, PaintedMetal004 -> PaintOlive, Plastic010, Rubber004, Wood092, Wood095, Wood099) which are
-licensed CC0 1.0 (public domain). Models built by hand in Blender (assets_source/build_weapons.py): own work.

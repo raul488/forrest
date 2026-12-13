@@ -1,1 +1,32 @@
+# This repo holds only the game: the Godot project in ForrestGame/.
+# Everything else (design notes, plan, source model, screenshots, build tooling, tests) stays out.
+/*
+!/.gitignore
+!/ForrestGame/
+
+# inside the game folder: tooling, asset sources and tests are not part of the game
+/ForrestGame/assets_source/
+/ForrestGame/tools/
+/ForrestGame/tests/
+/ForrestGame/SPEC_NOTES.md
+
+# Godot: editor state and caches rebuilt on this machine. The import cache (.godot/imported, the class and uid caches)
+# stays tracked so the game runs straight after cloning, without opening the editor first.
+/ForrestGame/.godot/editor/
+/ForrestGame/.godot/shader_cache/
+/ForrestGame/.godot/mono/
+/ForrestGame/export_presets.cfg
+/ForrestGame/builds/
+
+# editor / OS junk
 *.blend1
+*.tmp
+*.swp
+*~
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
