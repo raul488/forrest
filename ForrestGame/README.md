@@ -7,6 +7,20 @@ Distance travelled is the score. Built with **Godot 4.7+** (tested with 4.8; Com
 ```
 godot --path ForrestGame                 # or open the folder in the Godot editor and press F5
 ```
+### Run with Flatpak (Godot from Flathub)
+Godot 4.7 or newer is needed (older versions load the game, but you can't move). Tested with 4.7.2 from Flathub.
+```
+flatpak install flathub org.godotengine.Godot                          # once
+flatpak run org.godotengine.Godot --version                            # must say 4.7 or newer
+flatpak run org.godotengine.Godot --path ~/forrest/ForrestGame         # play
+flatpak run org.godotengine.Godot -e --path ~/forrest/ForrestGame      # open the editor instead
+```
+Use the path of the `ForrestGame` folder inside your clone (the one holding `project.godot`).
+- **Repo outside your home folder:** let the sandbox see it, then run again:
+  `flatpak override --user --filesystem=/path/to/forrest org.godotengine.Godot`
+- **Slow, and the log says `llvmpipe`:** Godot is rendering in software. Run `flatpak update` so the GL runtimes match your system. On NVIDIA, also install the GL runtime matching your driver version (`cat /proc/driver/nvidia/version`), for example `flatpak install flathub org.freedesktop.Platform.GL.nvidia-550-54-14` for driver 550.54.14.
+- **Updating the game:** `git pull` in the clone, then start it again as above.
+
 Headless tests (run `godot --headless --path ForrestGame --import` once first):
 ```
 godot --headless --path ForrestGame --fixed-fps 60 -s tests/run_tests.gd        # core checks (-- --only=5|6 for one phase)
