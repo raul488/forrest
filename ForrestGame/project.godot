@@ -12,6 +12,7 @@ renderer/rendering_method.mobile="gl_compatibility"
 [autoload]
 
 Game="*res://autoload/Game.gd"
+Sfx="*res://autoload/Sfx.gd"
 
 [physics]
 

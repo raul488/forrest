@@ -111,8 +111,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		hud.debug.visible = not hud.debug.visible
 	elif e.is_action_pressed("flashlight") and seated == null and riding == null:
 		flashlight.visible = not flashlight.visible
+		Snd.play("click", -8.0)
 		hud.show_toast("Flashlight on" if flashlight.visible else "Flashlight off", 1.2)
 	elif e.is_action_pressed("headlights") and seated != null:
+		Snd.play("click", -8.0)
 		hud.show_toast(seated.toggle_headlights(), 1.5)
 	elif e.is_action_pressed("enter_vehicle"):
 		if seated:
@@ -196,6 +198,7 @@ func pickup(p: Part) -> void:
 	p.on_grab()
 	carried = p
 	p.set_carried(true)
+	Snd.play("pickup", -8.0)
 	carry_dist = clampf(cam.global_position.distance_to(p.global_position), 0.8, 1.6)
 
 func drop() -> void:
@@ -207,6 +210,44 @@ func drop() -> void:
 	p.linear_velocity = velocity * 0.8
 	if place_vehicle:
 		place_vehicle.hide_ghosts()
+
+## Where a held, dragged or dropped part can sit without poking into a wall, a floor or the car. A ray goes from the
+## eyes towards `want`; the part's centre stops short of the first hit by its own reach along that line, then backs
+## off towards the eyes while its shape still overlaps something. (A shape sweep is not enough: it ignores anything
+## the shape already touches at the start, so long parts like the sledgehammer went straight through walls.)
+## Dragging a part into the garage floor used to push it under the slab, out of sight, which is how a jerry can vanished.
+func clear_spot(p: Part, b: Basis, want: Vector3) -> Vector3:
+	var from := cam.global_position
+	var cs: CollisionShape3D = null
+	for c in p.get_children():
+		if c is CollisionShape3D:
+			cs = c
+			break
+	if cs == null or cs.shape == null or from.distance_to(want) < 0.01:
+		return want
+	var mask := Data.L_WORLD | Data.L_STRUCT | Data.L_VEHICLE | Data.L_PROPS
+	var space := get_world_3d().direct_space_state
+	var dir := (want - from).normalized()
+	var sb := b * cs.transform.basis
+	var off := b * cs.transform.origin
+	var half := cs.shape.get_debug_mesh().get_aabb().size * 0.5
+	var reach := absf(dir.dot(sb.x)) * half.x + absf(dir.dot(sb.y)) * half.y + absf(dir.dot(sb.z)) * half.z
+	var dist := from.distance_to(want)
+	var rq := PhysicsRayQueryParameters3D.create(from, from + dir * (dist + reach + off.dot(dir)), mask, [get_rid(), p.get_rid()])
+	var hit := space.intersect_ray(rq)
+	if not hit.is_empty():
+		dist = minf(dist, maxf(from.distance_to(hit.position) - reach - off.dot(dir) - 0.02, 0.0))
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cs.shape
+	q.collision_mask = mask
+	q.exclude = [get_rid(), p.get_rid()]
+	for step in 6:
+		var pos := from + dir * dist
+		q.transform = Transform3D(b, pos) * cs.transform
+		if space.intersect_shape(q, 1).is_empty():
+			return pos
+		dist *= 0.6
+	return from + dir * dist
 
 func held_part() -> Part:
 	return carried if carried != null else drag_part
@@ -255,12 +296,13 @@ func do_interact() -> void:
 				pickup(p)
 			return
 		var slot := v.nearest_slot(look.position, 0.9, "", true)
-		if slot != "" and v.slot_kind(slot) == "door" and not Input.is_key_pressed(KEY_SHIFT):
-			hold_door(v.door_for_slot(slot))   # F holds a mounted door; Shift+F removes it
+		if slot != "" and v.slot_kind(slot) in ["door", "hood"] and not Input.is_key_pressed(KEY_SHIFT):
+			hold_door(v.door_for_slot(slot))   # F holds a mounted door or hood; Shift+F removes it
 			return
 		if slot != "":
 			var r := v.unmount(slot)
 			if not r.is_empty():
+				Snd.play_at("unbolt", look.position, -2.0)
 				var p2 := Part.create(r.id)
 				v.get_parent().add_child(p2)
 				p2.global_position = look.position
@@ -297,6 +339,7 @@ func do_place() -> void:
 	if p == null or place_vehicle == null or place_slot == "":
 		return
 	if place_vehicle.mount(place_slot, p.part_id, p.get_state()):
+		Snd.play_at("ratchet", p.global_position, -2.0)
 		hud.show_toast("Mounted %s" % p.display_name())
 		if carried == p:
 			carried = null
@@ -377,6 +420,7 @@ func enter_vehicle(v: Vehicle) -> void:
 	drop()
 	stop_drag()
 	seated = v
+	Snd.play_at("car_door_shut", v.global_position, -4.0)
 	v.control_from_input = true
 	v.handbrake = false
 	col.disabled = true
@@ -394,6 +438,7 @@ func exit_vehicle() -> void:
 	v.throttle = 0.0
 	v.steer_input = 0.0
 	v.handbrake = true
+	Snd.play_at("car_door_shut", v.global_position, -4.0)
 	chase.deactivate()
 	col.disabled = false
 	visible = true
@@ -408,6 +453,7 @@ func take_damage(amount: float, _from := Vector3.ZERO) -> void:
 	if dead:
 		return
 	health -= amount
+	Snd.play("player_hurt", -3.0, 1.0, 0.1)
 	hud.flash(Color(0.8, 0.0, 0.0, 0.45))
 	if health <= 0.0:
 		die()
@@ -446,6 +492,8 @@ func respawn() -> void:
 func _physics_process(dt: float) -> void:
 	hud.set_health(health)
 	hud.set_weapon(arsenal.status())
+	if _pour_snd != null and _pour_snd.playing and (seated != null or riding != null or dead):
+		_pour_snd.stop()
 	if dead:
 		respawn_t -= dt
 		velocity.x = 0.0
@@ -501,12 +549,44 @@ func _move(dt: float) -> void:
 		velocity.y -= 9.8 * dt
 	elif Input.is_action_just_pressed("jump"):
 		velocity.y = JUMP_V
+	var fall_v := velocity.y
+	var was_air := not is_on_floor()
 	move_and_slide()
+	_footsteps(dt, was_air, fall_v)
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
 		var rb := c.get_collider() as Part
 		if rb != null:
 			rb.apply_central_impulse(-c.get_normal() * minf(rb.mass, 30.0) * 0.6)
+
+## Footsteps every stride while walking; a thump when landing. Under a roof (houses, garage, basement, crawl space) or
+## on the car the steps knock on boards; out in the open they rustle on grass and dirt.
+var _stride := 0.0
+func _footsteps(dt: float, was_air: bool, fall_v: float) -> void:
+	if not is_on_floor():
+		return
+	if was_air and fall_v < -3.0:
+		Snd.play("land", -6.0 + clampf(-fall_v - 3.0, 0.0, 6.0))
+		_stride = 0.0
+		return
+	var spd := Vector2(velocity.x, velocity.z).length()
+	if spd < 0.5:
+		_stride = 0.45
+		return
+	_stride += spd * dt
+	var stride_len := 0.95 if spd > WALK + 0.5 else 0.75
+	if _stride < stride_len:
+		return
+	_stride = 0.0
+	var surface := "step_grass"
+	var fc := get_last_slide_collision()
+	if fc != null and fc.get_collider() is CollisionObject3D and ((fc.get_collider() as CollisionObject3D).collision_layer & (Data.L_STRUCT | Data.L_VEHICLE)) != 0:
+		surface = "step_wood"
+	else:
+		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.0, 0), global_position + Vector3(0, 8.0, 0), Data.L_STRUCT)
+		if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			surface = "step_wood"
+	Snd.play(surface, -12.0 if spd <= WALK + 0.5 else -9.0, 1.0, 0.1)
 
 func _update_look() -> void:
 	var from := cam.global_position
@@ -523,12 +603,13 @@ func _update_carry_and_drag(dt: float) -> void:
 		if not look.is_empty():
 			d = minf(d, maxf(cam.global_position.distance_to(look.position) - 0.35, 0.6))
 		var pos := cam.global_position + fwd * d + Vector3(0, -0.2, 0)
-		carried.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos)
+		var b := Basis(Vector3.UP, yaw)
+		carried.global_transform = Transform3D(b, clear_spot(carried, b, pos))
 	if drag_part != null:
 		if not is_instance_valid(drag_part) or not lmb_down:
 			drag_part = null
 			return
-		var target := cam.global_position + fwd * drag_dist
+		var target := clear_spot(drag_part, drag_part.global_basis, cam.global_position + fwd * drag_dist)
 		var to_t := target - drag_part.global_position
 		var gain := 12.0 * clampf(25.0 / maxf(drag_part.mass, 1.0), 0.15, 1.0)
 		drag_part.linear_velocity = (to_t * gain).limit_length(14.0)
@@ -577,30 +658,45 @@ func _fluid_target(pouring: bool, held: FluidPort) -> FluidPort:
 	FluidPort.last_error = "aim at a vehicle tank/engine/radiator or a container"
 	return null
 
+var _pour_snd: AudioStreamPlayer3D
 func _update_fluids(dt: float) -> void:
+	var flowing := _flow_fluids(dt)
+	if flowing and _pour_snd == null:
+		_pour_snd = Snd.make_loop("pour_loop", cam, -10.0)
+	if _pour_snd != null and flowing != _pour_snd.playing:
+		if flowing:
+			_pour_snd.play()
+		else:
+			_pour_snd.stop()
+
+## Moves liquid while T/Y is held; true while something actually flows.
+func _flow_fluids(dt: float) -> bool:
 	pour_status = ""
 	var pouring := Input.is_action_pressed("pour")
 	var drawing := Input.is_action_pressed("draw")
 	if not (pouring or drawing):
-		return
+		return false
 	if not has_tool("spout"):
 		pour_status = "You need the Spout to move liquids (it is in the lounge)"
-		return
+		return false
 	var held := FluidPort.of_part(carried) if carried != null else null
 	if held == null:
 		pour_status = "Carry a container (jerry can, oil container, barrel) to use the Spout"
-		return
+		return false
 	var target := _fluid_target(pouring, held)
 	if target == null:
 		pour_status = FluidPort.last_error
-		return
+		return false
 	var src := held if pouring else target
 	var dst := target if pouring else held
 	var moved := FluidPort.transfer(src, dst, POUR_RATE * dt)
 	if moved <= 0.0:
 		pour_status = FluidPort.last_error
+		return false
 	else:
 		pour_status = "%s %.1f L %s  (%.1f/%.1f L -> %.1f/%.1f L)" % ["Pouring" if pouring else "Drawing", moved, src.type(), src.amount(), src.cap, dst.amount(), dst.cap]
+	return true
+
 
 func _update_ghosts() -> void:
 	var p := held_part()
@@ -660,8 +756,8 @@ func _update_prompt() -> void:
 				var s := v.nearest_slot(look.position, 0.9, "", true)
 				t = "[Q] get in   [RMB hold] push"
 				if s != "":
-					if v.slot_kind(s) == "door":
-						t = "[F] hold the door (wheel opens/closes)   [Shift+F] remove it   " + t
+					if v.slot_kind(s) in ["door", "hood"]:
+						t = "[F] hold the %s (wheel opens/closes)   [Shift+F] remove it   " % v.slot_kind(s) + t
 					else:
 						t = "[F] remove %s   " % Data.part(v.parts[s]).get("name", s) + t
 		elif look_collider.has_method("get_prompt"):

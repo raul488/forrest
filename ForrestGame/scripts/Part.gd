@@ -60,6 +60,24 @@ func _ready() -> void:
 	angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	angular_damp = 1.2
 	continuous_cd = true
+	contact_monitor = true          # impact sounds read the contact impulses below
+	max_contacts_reported = 2
+
+## Knock/thud when the part hits something hard enough (dropped, thrown, shot, kicked): the sudden change of its
+## velocity while touching something decides whether it is heard and how loud. Things settling at load are not heard.
+var _snd_next := 0
+var _last_v := Vector3.ZERO
+func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
+	var v := st.linear_velocity
+	var dv := (_last_v - v).length()
+	_last_v = v
+	if st.get_contact_count() == 0 or carried or Engine.get_physics_frames() < 150:
+		return
+	var now := Time.get_ticks_msec()
+	if dv > 2.0 and now >= _snd_next:
+		_snd_next = now + 220
+		var sz := "heavy" if mass > 15.0 else "medium" if mass > 3.0 else "small"
+		Snd.play_at("thud_" + sz, st.transform.origin, clampf(-22.0 + dv * 3.0, -20.0, 0.0))
 
 ## Visual + collision. Overridden by subclasses with their own body (Trailer, Bike).
 func _build_body() -> void:

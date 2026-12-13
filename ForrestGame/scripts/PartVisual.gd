@@ -82,7 +82,7 @@ static func build(id: String, hinged := false) -> Node3D:
 			# authored GLB origin = hinge; shift so the body origin is the box centre
 			var w := Node3D.new()
 			w.name = "Visual"
-			node.position = -hinge
+			node.position = hinge
 			w.add_child(node)
 			return w
 		if not authored and hinged:

@@ -8,6 +8,7 @@ signal mass_changed(total_kg: float)
 signal parts_changed
 
 const GLB := preload("res://assets/fiat126p_game.glb")
+const UNDERBODY := preload("res://assets/fiat_underbody.glb")   # floor pan + wheel wells (build_fiat_panels.py)
 const BOX := Vector3(1.53, 1.14, 3.02)
 const BOX_CENTER_MODEL_Y := 0.74
 const WHEEL_ID := ["FL", "FR", "RL", "RR"]
@@ -19,10 +20,10 @@ const MU := 1.1
 const BASE_COM := Vector3(0, -0.2, 0.15)
 # slot centres in vehicle space (origin = box centre, front = -Z, left = -X); wheels use the rig hubs
 const SLOT_POS := {
-	"engine": Vector3(0, -0.12, 1.08), "gearbox": Vector3(0, -0.29, 0.55), "radiator": Vector3(0, -0.2, -1.32),
-	"battery": Vector3(0.3, -0.1, -1.1), "tank": Vector3(-0.15, -0.3, -0.95), "seat_driver": Vector3(-0.33, -0.19, -0.1),
+	"engine": Vector3(0, -0.12, 1.08), "gearbox": Vector3(0, -0.29, 0.55), "radiator": Vector3(0, -0.24, -1.32),
+	"battery": Vector3(0.12, -0.1, -1.1), "tank": Vector3(0.0, -0.3, -0.95), "seat_driver": Vector3(-0.33, -0.19, -0.1),
 	"seat_back": Vector3(0, -0.19, 0.42), "tacho": Vector3(-0.33, 0.11, -0.55),
-	"door_L": Vector3(-0.77, 0.0, -0.15), "door_R": Vector3(0.77, 0.0, -0.15), "hood": Vector3(0, 0.14, -1.1),
+	"door_L": Vector3(-0.609, 0.012, -0.146), "door_R": Vector3(0.609, 0.012, -0.146), "hood": Vector3(0, -0.004, -1.093),
 }
 
 var model: Node3D
@@ -99,6 +100,7 @@ func _ready() -> void:
 	add_child(model)
 	var inst: Node = GLB.instantiate()
 	model.add_child(inst)
+	model.add_child(UNDERBODY.instantiate())
 	skel = inst.find_child("Skeleton3D", true, false) as Skeleton3D
 	assert(skel != null, "Fiat GLB has no Skeleton3D")
 	for i in 4:
@@ -182,16 +184,32 @@ func mount(slot: String, id: String, state: Dictionary = {}) -> bool:
 	if slot == "battery" and not slot_state[slot].get("extra", {}).has("charge"):
 		set_battery_charge(slot_cap("battery") * 0.7)
 	_update_fluid_mass()
-	if Data.part(id).get("kind", "") == "door":
-		# hinge on the front edge of the door; leaf extends rearwards (+Z); left door swings out toward -X
+	var kind: String = Data.part(id).get("kind", "")
+	if kind == "door" or kind == "hood":
+		# doors hinge on their front edge (leaf rearwards, +Z) and swing out sideways; the front lid hinges on its rear
+		# edge by the windscreen (leaf forwards, -Z) and lifts. The model is the left door; the right one is mirrored.
 		var hd := HingedDoor.new()
 		hd.slot = slot
-		hd.label = "car door"
-		hd.max_angle = deg_to_rad(70.0)
-		hd.side = -1.0 if slot == "door_L" else 1.0
-		hd.position = slot_local_pos(slot) + Vector3(0, 0, -0.5)
-		hd.add_child(PartVisual.build(id, true))
+		var hinge: Vector3 = Data.part(id).get("hinge", Vector3.ZERO)
+		var vis := PartVisual.build(id, true)
+		if kind == "hood":
+			hd.label = "hood"
+			hd.axis = "x"
+			hd.max_angle = deg_to_rad(60.0)
+			hd.side = 1.0
+		else:
+			hd.label = "car door"
+			hd.max_angle = deg_to_rad(70.0)
+			hd.side = -1.0 if slot == "door_L" else 1.0
+			if slot == "door_R":
+				hinge.x = -hinge.x
+				vis.scale.x = -1.0
+		hd.position = slot_local_pos(slot) + hinge
+		hd.add_child(vis)
 		add_child(hd)
+		if painted:
+			for mi in vis.find_children("*", "MeshInstance3D", true, false):
+				_tint(mi, body_paint)
 		slot_nodes[slot] = hd
 		hd.set_open(float(slot_state[slot].get("extra", {}).get("open", 0.0)))
 	elif not slot.begins_with("wheel_"):
@@ -503,6 +521,7 @@ func _simulate_engine(dt: float) -> void:
 		if issue != "":
 			engine_on = false
 			stall_reason = issue
+			Snd.play_at("engine_stop", _engine_pos(), 0.0)
 	# thermal: equilibrium rises with heat output, falls with radiator rating and airflow
 	if heat > 0.0:
 		var rating := maxf(radiator_rating(), 0.02)
@@ -522,16 +541,28 @@ func cycle_paint() -> void:
 ## Tints the body: replaces the baked red albedo with a flat colour but keeps normal/roughness/clearcoat.
 func set_paint(c: Color) -> void:
 	body_paint = c
+	painted = true
 	var body := skel.get_node_or_null("Body") as MeshInstance3D
-	if body == null:
+	if body != null:
+		_tint(body, c)
+	for slot in slot_nodes:
+		if slot_nodes[slot] is HingedDoor:
+			for mi in (slot_nodes[slot] as Node).find_children("*", "MeshInstance3D", true, false):
+				_tint(mi, c)
+
+var painted := false
+
+## Paint colour on every car-paint surface of one mesh (the body, or a mounted door / hood cut from the same model).
+func _tint(mi: MeshInstance3D, c: Color) -> void:
+	if mi.mesh == null:
 		return
-	for i in body.mesh.get_surface_count():
-		var m := body.mesh.surface_get_material(i) as StandardMaterial3D
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
 		if m != null and m.resource_name.find("Car_paint") >= 0:
 			var dup := m.duplicate() as StandardMaterial3D
 			dup.albedo_texture = null
 			dup.albedo_color = c
-			body.set_surface_override_material(i, dup)
+			mi.set_surface_override_material(i, dup)
 
 # ------------------------------------------------------------------ windows (sledgehammer / bullets)
 var windows_broken := false
@@ -545,6 +576,8 @@ func hit_at(pos: Vector3) -> bool:
 
 func break_windows() -> void:
 	windows_broken = true
+	if is_inside_tree():
+		Snd.play_at("glass_break", global_position + global_basis.y * 0.8, 2.0)
 	var body := skel.get_node_or_null("Body") as MeshInstance3D
 	if body == null:
 		return
@@ -650,13 +683,19 @@ func toggle_engine() -> String:
 	if engine_on:
 		engine_on = false
 		stall_reason = ""
+		Snd.play_at("engine_stop", _engine_pos(), 0.0)
 		return "Engine off"
 	var issue := start_issue()
 	if issue != "":
 		stall_reason = issue
+		# a starter needs a charged battery to turn; with one it cranks but the engine does not catch
+		var cranks := parts.has("battery") and battery_frac() > 0.02 and parts.has("engine")
+		Snd.play_at("engine_crank_fail" if cranks else "battery_click", _engine_pos(), 0.0, 1.0, 0.0)
 		return "Won't start: " + issue
 	if parts.has("battery"):
 		set_battery_charge(battery_charge() - 1.0)
+	Snd.play_at("engine_start", _engine_pos(), 0.0, 1.0, 0.0)
+	_engine_quiet = 0.85          # the start sample already holds the first idle beats; let it finish them
 	engine_on = true
 	stall_reason = ""
 	return "Engine started"
@@ -859,8 +898,35 @@ func _update_gear(dt: float) -> void:
 	var target := clampf(maxf(rpm_w, rpm_slip), idle, max_rpm) if engine_on else 0.0
 	rpm = lerpf(rpm, target, clampf(8.0 * dt, 0.0, 1.0))
 
+# ------------------------------------------------------------------ sound
+## Engine hum: one looping 1500 rpm sample whose pitch follows rpm; louder under throttle. The engine sits in the
+## tail (rear-engined Fiat), so the sound comes from there.
+var engine_snd: AudioStreamPlayer3D
+var _engine_quiet := 0.0
+
+func _engine_pos() -> Vector3:
+	return to_global(Vector3(0, -0.1, 1.3)) if is_inside_tree() else Vector3.ZERO
+
+func _update_engine_sound(dt: float) -> void:
+	_engine_quiet = maxf(_engine_quiet - dt, 0.0)
+	var running := engine_on and parts.has("engine") and _engine_quiet <= 0.0
+	if not running:
+		if engine_snd != null and engine_snd.playing:
+			engine_snd.stop()
+		return
+	if engine_snd == null:
+		engine_snd = Snd.make_loop("engine_loop", self, -6.0)
+		if engine_snd == null:
+			return
+		engine_snd.position = Vector3(0, -0.1, 1.3)
+	if not engine_snd.playing:
+		engine_snd.play()
+	engine_snd.pitch_scale = clampf(maxf(rpm, 600.0) / 1500.0, 0.35, 3.5)
+	engine_snd.volume_db = lerpf(-8.0, -1.0, clampf(absf(throttle), 0.0, 1.0))
+
 # ------------------------------------------------------------------ visuals
 func _process(_dt: float) -> void:
+	_update_engine_sound(_dt)
 	if skel == null:
 		return
 	var braking := brake_input > 0.1 or handbrake or (control_from_input and throttle < -0.1 and speed_ms > 1.0)

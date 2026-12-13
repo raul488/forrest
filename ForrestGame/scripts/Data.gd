@@ -76,8 +76,10 @@ const PARTS := {
 	"seat_back": {"name": "Back seat", "kind": "seat", "mass": 16.0},
 	"tank_fiat": {"name": "Fuel tank (25 L)", "kind": "tank", "mass": 7.0, "cap": 25.0},
 	"tacho": {"name": "RPM tachometer (starter exclusive)", "kind": "tacho", "mass": 0.4},
-	"door_fiat": {"name": "Fiat door", "kind": "door", "mass": 14.0, "hinge": Vector3(0, 0, -0.5)},   # hinge edge relative to the box centre
-	"hood_fiat": {"name": "Fiat hood", "kind": "hood", "mass": 9.0},
+	# the real door and front lid, cut from the car model (assets_source/build_fiat_panels.py prints these numbers);
+	# hinge = hinge point relative to the part's box centre, for the left door (the right door is its mirror image)
+	"door_fiat": {"name": "Fiat door", "kind": "door", "mass": 14.0, "hinge": Vector3(-0.036, -0.012, -0.515), "size": Vector3(0.31, 0.99, 1.03)},
+	"hood_fiat": {"name": "Fiat hood", "kind": "hood", "mass": 9.0, "hinge": Vector3(0.0, 0.088, 0.353), "size": Vector3(1.27, 0.19, 0.71)},
 }
 
 # slot id -> accepted kind (Fiat 126p). Hybrids reuse the same kinds on other chassis.

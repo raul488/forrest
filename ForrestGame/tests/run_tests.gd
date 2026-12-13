@@ -502,6 +502,21 @@ func _phase3b() -> void:
 	check(jug.fluid_type == "water" and near(jug.fluid_amount, 1.0, 0.15), "container under the tap slowly fills with water (%.2f L in 5 s)" % jug.fluid_amount)
 	check(jug2.fluid_amount == 0.0, "container off-axis stays empty")
 	check(near(oil.fluid_amount, 5.0, 0.01), "oil container in the basin is not diluted")
+	var cool: Array = get_nodes_of_class(house, "Part").filter(func(p): return p.part_id == "coolcan")
+	check(cool.size() == 1 and cool[0].fluid_type == "coolant" and near(cool[0].fluid_amount, 2.0, 0.01), "coolant jug by the sink holds 2 L coolant")
+	check(house.find_child("Tap", true, false) != null, "sink tap explains itself on F")
+	jug.global_position += Vector3(0, 0, 2.0)
+	var cj := Part.create("coolcan")
+	world.add_child(cj)
+	cj.fluid_type = "coolant"
+	cj.fluid_amount = 2.0
+	cj.global_position = sink_pos + Vector3(0.1, -0.3, 0.05)
+	cj.freeze = true
+	for i in 3 * 60:
+		await physics_frame
+	check(cj.fluid_type == "coolant" and cj.fluid_amount > 2.4, "coolant jug under the tap is topped up with water (%.2f L)" % cj.fluid_amount)
+	cj.queue_free()
+	jug2.queue_free()
 
 	print("-- assemble + start the starter Fiat from house parts")
 	var car := house.vehicle

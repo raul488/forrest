@@ -45,6 +45,7 @@ func _physics_process(dt: float) -> void:
 func explode() -> void:
 	var c := global_position
 	last_blast = c
+	Snd.play_at("explosion", c, 8.0, 1.0, 0.05)
 	for n in get_tree().get_nodes_in_group("zombies"):
 		var z := n as Zombie
 		if z != null and not z.dead and z.global_position.distance_to(c) < BLAST:
