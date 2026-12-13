@@ -264,6 +264,13 @@ func _lounge() -> void:
 	oc.fluid_type = "oil"
 	oc.fluid_amount = 5.0
 	oc.refresh_mass()
+	# coolant jug for the radiator: 2 L coolant, topped up with water under the tap
+	var cj := _part("coolcan", Vector3(2.15, 0.97, 0.45), Vector3.ZERO)
+	cj.fluid_type = "coolant"
+	cj.fluid_amount = 2.0
+	cj.refresh_mass()
+	Interactable.make(sk, Vector3(-0.25, 1.32, -0.12), Vector3(0.14, 0.14, 0.34), null,
+		"[F] water tap", func(p): p.hud.show_toast("Water tap: stand a container (or a radiator) in the basin right under the tap and it fills with water. The coolant jug can be topped up with water here too.", 7.0), "Tap").get_child(1).visible = false
 	# boxes, trash bag, spout
 	_part("box", Vector3(6.2, 0.25, 5.2), Vector3(0, 0.3, 0))
 	_part("box", Vector3(6.2, 0.7, 5.2), Vector3(0, -0.2, 0))

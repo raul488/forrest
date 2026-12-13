@@ -1,9 +1,10 @@
 class_name Sink
 extends Node3D
 ## Brick sink tap: slowly fills any container (or tank/radiator part) placed accurately beneath it with water. Infinite supply.
+## A container that holds coolant is topped up with water and stays coolant (a coolant/water mix).
 
 const RATE := 0.2        # L/s, slow on purpose
-const AXIS_TOL := 0.13   # container centre must be within this of the tap axis (xz)
+const AXIS_TOL := 0.18   # container centre must be within this of the tap axis (xz)
 var tap_pos := Vector3.ZERO   # world position of the tap nozzle (set by owner)
 var active_part: Part
 
@@ -19,10 +20,13 @@ func _physics_process(dt: float) -> void:
 		var port := FluidPort.of_part(p)
 		if port == null or not port.accepts.has("water"):
 			continue
+		var kind := "water"
 		if port.amount() > 0.0001 and port.type() != "water":
-			continue
+			if port.type() != "coolant" or not port.accepts.has("coolant"):
+				continue
+			kind = "coolant"
 		if port.room() <= 0.0:
 			continue
 		var add := minf(RATE * dt, port.room())
-		port._set.call("water", port.amount() + add)
+		port._set.call(kind, port.amount() + add)
 		active_part = p

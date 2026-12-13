@@ -208,6 +208,44 @@ func drop() -> void:
 	if place_vehicle:
 		place_vehicle.hide_ghosts()
 
+## Where a held, dragged or dropped part can sit without poking into a wall, a floor or the car. A ray goes from the
+## eyes towards `want`; the part's centre stops short of the first hit by its own reach along that line, then backs
+## off towards the eyes while its shape still overlaps something. (A shape sweep is not enough: it ignores anything
+## the shape already touches at the start, so long parts like the sledgehammer went straight through walls.)
+## Dragging a part into the garage floor used to push it under the slab, out of sight, which is how a jerry can vanished.
+func clear_spot(p: Part, b: Basis, want: Vector3) -> Vector3:
+	var from := cam.global_position
+	var cs: CollisionShape3D = null
+	for c in p.get_children():
+		if c is CollisionShape3D:
+			cs = c
+			break
+	if cs == null or cs.shape == null or from.distance_to(want) < 0.01:
+		return want
+	var mask := Data.L_WORLD | Data.L_STRUCT | Data.L_VEHICLE | Data.L_PROPS
+	var space := get_world_3d().direct_space_state
+	var dir := (want - from).normalized()
+	var sb := b * cs.transform.basis
+	var off := b * cs.transform.origin
+	var half := cs.shape.get_debug_mesh().get_aabb().size * 0.5
+	var reach := absf(dir.dot(sb.x)) * half.x + absf(dir.dot(sb.y)) * half.y + absf(dir.dot(sb.z)) * half.z
+	var dist := from.distance_to(want)
+	var rq := PhysicsRayQueryParameters3D.create(from, from + dir * (dist + reach + off.dot(dir)), mask, [get_rid(), p.get_rid()])
+	var hit := space.intersect_ray(rq)
+	if not hit.is_empty():
+		dist = minf(dist, maxf(from.distance_to(hit.position) - reach - off.dot(dir) - 0.02, 0.0))
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cs.shape
+	q.collision_mask = mask
+	q.exclude = [get_rid(), p.get_rid()]
+	for step in 6:
+		var pos := from + dir * dist
+		q.transform = Transform3D(b, pos) * cs.transform
+		if space.intersect_shape(q, 1).is_empty():
+			return pos
+		dist *= 0.6
+	return from + dir * dist
+
 func held_part() -> Part:
 	return carried if carried != null else drag_part
 
@@ -523,12 +561,13 @@ func _update_carry_and_drag(dt: float) -> void:
 		if not look.is_empty():
 			d = minf(d, maxf(cam.global_position.distance_to(look.position) - 0.35, 0.6))
 		var pos := cam.global_position + fwd * d + Vector3(0, -0.2, 0)
-		carried.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos)
+		var b := Basis(Vector3.UP, yaw)
+		carried.global_transform = Transform3D(b, clear_spot(carried, b, pos))
 	if drag_part != null:
 		if not is_instance_valid(drag_part) or not lmb_down:
 			drag_part = null
 			return
-		var target := cam.global_position + fwd * drag_dist
+		var target := clear_spot(drag_part, drag_part.global_basis, cam.global_position + fwd * drag_dist)
 		var to_t := target - drag_part.global_position
 		var gain := 12.0 * clampf(25.0 / maxf(drag_part.mass, 1.0), 0.15, 1.0)
 		drag_part.linear_velocity = (to_t * gain).limit_length(14.0)

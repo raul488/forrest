@@ -197,11 +197,31 @@ func _start_house() -> void:
 	if demo == "":
 		player.hud.show_toast("You wake up in the Starter House. F1 = controls, F5 save, F9 load, F2 credits. Build the Fiat in the garage (west).", 9.0)
 
+## Safety net: a loose part that has slipped under the ground (through a floor or the terrain) is put back on top,
+## so it can't vanish. Only the starter-house basement lies below the ground on purpose.
+func _rescue_fallen() -> void:
+	for n in get_tree().get_nodes_in_group("parts"):
+		var p := n as Part
+		if p == null or p.carried or p.freeze or p.global_position.y > 2.0:
+			continue
+		var pos := p.global_position
+		if house != null:
+			var hl := house.to_local(pos)
+			if StarterHouse.PIT.has_point(Vector2(hl.x, hl.z)) and hl.y > -3.5:
+				continue
+		var ground := WorldGen.height(pos.x, pos.z) if world != null else 0.0
+		if pos.y < ground - 0.5:
+			p.linear_velocity = Vector3.ZERO
+			p.angular_velocity = Vector3.ZERO
+			p.global_position = Vector3(pos.x, maxf(ground, 0.0) + 1.0, pos.z)
+
 func _enable_fog() -> void:
 	daynight.fog_enabled = not no_fog   # depth fog 120-400 m by day, colour/thickness follow the time of day
 
 func _physics_process(dt: float) -> void:
 	t += dt
+	if Engine.get_physics_frames() % 30 == 0:
+		_rescue_fallen()
 	if world != null and player != null:
 		player.hud.set_distance(world.distance)
 	if daynight != null and player != null:

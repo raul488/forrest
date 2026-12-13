@@ -72,7 +72,7 @@ func add_weapon(p: Part) -> String:
 	guns.append({"id": id, "mag": mag})
 	p.queue_free()
 	select(guns.size() - 1)
-	return "Equipped the %s%s" % [d["name"], "" if d.get("melee", false) else " (%d loaded, [R] reload, [G] drop, wheel / 1-9 switch)" % mag]
+	return "Equipped the %s%s" % [d["name"], " ([G] drop, wheel / 1-9 switch)" if d.get("melee", false) else " (%d loaded, [R] reload, [G] drop, wheel / 1-9 switch)" % mag]
 
 func add_ammo(id: String) -> String:
 	var a: Dictionary = Data.AMMO[id]
@@ -98,7 +98,8 @@ func drop_current() -> Part:
 	var p := Part.create(g["id"])
 	p.extra["mag"] = g["mag"]
 	player.get_parent().add_child(p)
-	p.global_position = player.cam.global_position + (-player.cam.global_transform.basis.z) * 0.9
+	var b := Basis(Vector3.UP, player.yaw)
+	p.global_transform = Transform3D(b, player.clear_spot(p, b, player.cam.global_position + (-player.cam.global_transform.basis.z) * 0.9))
 	guns.remove_at(cur)
 	cur = mini(cur, guns.size() - 1)
 	reload_t = 0.0
@@ -116,8 +117,8 @@ func status() -> String:
 		return ""
 	var d := gun_def()
 	if d.get("melee", false):
-		return str(d["name"])
-	return "%s   %d / %d%s" % [d["name"], guns[cur]["mag"], int(reserve.get(d["ammo"], 0)), "   reloading..." if reload_t > 0.0 else ""]
+		return "%s   [G] drop" % d["name"]
+	return "%s   %d / %d%s   [G] drop" % [d["name"], guns[cur]["mag"], int(reserve.get(d["ammo"], 0)), "   reloading..." if reload_t > 0.0 else ""]
 
 # ------------------------------------------------------------------ shooting
 ## [lo, hi] damage of weapon `id` against a target `dist` metres away.
