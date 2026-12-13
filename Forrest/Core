@@ -1,0 +1,41 @@
+1. Core Concept, Controls & Physics
+Premise & Goal
+
+You wake up in a polish woodland with a disassembled car and an infinite procedurally generated forest stretching in every direction. There is no scripted ending, story campaign, or linear road—the objective is pure survival, distance, scavenging, and building/customizing your vehicle.
+
+Controls
+Input 	Action
+W, A, S, D 	Movement / Driving
+F 	Pick up / Drop objects
+Drag LMB (Left Mouse Button) 	Drag/manipulate physical objects in 3D space
+Drag RMB (Right Mouse Button) 	Push objects
+Press LMB 	Attack with equipped weapon/item
+R (while seated in driver's seat) 	Start/turn over the vehicle's engine
+Z Weld
+E Place
+
+Live Mass & Attachment Physics
+
+Every item, spare wheel, body panel, container, or loot object attached or welded to a vehicle dynamically adds to its live total mass, directly slowing acceleration.
+
+Parts are modular and cross-compatible across chassis—players regularly build hybrids (such as mounting the front end of one chassis onto the body of another).
+
+Steering lock dynamically decreases as vehicle speed increases (never dropping below 10% of full lock).
+
+1. Place Mechanic (Mounting / Snapping Parts)
+
+How it works: When carrying or dragging a compatible vehicle component (such as an engine block, radiator, battery, door, wheel/tyre, or seat) near its mounting slot on a chassis, a placement/snap indicator shows where the part belongs so you can seat it directly onto the vehicle.
+
+Role in gameplay: Used for putting together the starter fiat 126p in the garage, swapping engines/radiators/gearboxes, attaching doors/seats, and mounting wheels/tyres. Because parts are modular across vehicles, players also use placement and cross-part fitting to build hybrid cars.
+
+2. Weld Mechanic (Z Key / Welding)
+
+How it works: Pressing Z handles welding in Forrest (used both for repairing/securing damaged panels and for rigidly welding props, pallets, containers, or extra parts onto a vehicle frame).
+
+Role in gameplay:
+
+    Cargo & Loot Security: Welding fuel cans, spare tyres, weapons, or loot to a specific part of your vehicle keeps loose items from bouncing off or sliding around while driving over rough forest terrain.
+    Custom & Logic Builds: Players weld structural pieces (like wooden pallets) and components together to fabricate custom rigs and logic-driven electric builds.
+    Repairs & Multiplayer Notes: Welding is also tied into body panel repairs, and in multiplayer servers players watch out for network/state desync when welding and moving vehicles.
+    Physics & Consistency Tip: Welded items add to the vehicle's live mass, and welding cargo to the same consistent spot on the car helps keep weight distribution predictable and items easy to find.
+

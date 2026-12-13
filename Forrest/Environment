@@ -1,0 +1,30 @@
+World Generation, Biomes & Structures
+The terrain generates endlessly around the player. While primarily dense forest, grassy patches and rare biomes generate further out. Natural Formations
+Common: Small Rocks, Blocky Rocks, Pine trees, and Grassy-biome flora (Lavender Flowers, Colorful Flowers, Wheat, Herbs, Trees).
+Uncommon: Deda Trees, Tall Rocks, Big Rocks.
+Rare (Far Distances): Exaggerated Fallen Log Arches, Mossy Log Arches, Ramp Rocks, and Rock Packs.
+
+Terrain
+
+    Terrain only renders near the player.
+    Once terrain has rendered, it is permanent and does not despawn. Except the dirt road and structures. The road despawns far back for optimization, as well as structures.
+    Unrendered terrain appear blank/missing
+    Roads will generate continuously as new terrain renders, allowing the world to expand indefinitely.
+    The road will transition into a bridge when it needs to cross a body of water.
+    Utility poles (or the power lines) generate alongside the road on the right-hand side. Utility poles will stop generating if a bridge is ahead. After the bridge returns to normal dirt road, it will continue again.
+    Trails stop water formation when they cross each other.
+
+Roads
+
+    Roads generate before terrain renders.
+    Extremely large environmental structures (such as massive rocks or fallen log arches) will spawn significantly further ahead than rendered terrain.
+    If a generated road is headed toward an extremely large rock, A tunnel will be made inside of the rock, However further out the tunnels will stop generating so you will have to drive around them.
+
+Buildings
+
+    Buildings generate according to a timed spawn increment. (TBC)
+    Buildings may generate in nearly any location, including on roads, in remote terrain, or even on lakes.
+
+Coordinates
+
+Forrest features coordinates in three dimensions as a measurement system to determine how far you are. Coordinate values can be found in-game on the bottom right corner of the screen. These contain X, Y, and Z values. 

@@ -1,0 +1,101 @@
+# Decisions
+See [[Forrest]]. Each entry: decision — why.
+
+## Environment
+- Godot via flatpak `org.godotengine.Godot` 4.7.2 (`flatpak run --filesystem=home org.godotengine.Godot ...`) — the ~/Downloads/Godot 4.8 binary needs GLIBC 2.34 and does not run. Target 4.7 APIs.
+- Blender 5.2 flatpak + MifBlender add-on 1.5.4; **non-generative** mode (user choice) — no bl_gen_* AI assets, no model-licence issues.
+- Screens: DISPLAY=:0.0 real, Xvfb available for screenshots.
+
+## Spec conflicts (Step 0) and resolutions
+1. **Doors/panels vs single-shell GLB** — notes describe separate door/panel parts; GLB `Body` is one skinned mesh with doors baked in. README wins: do not split it. Doors/hood = Blender-built hinge-pivot props (separate GLB) that mount on body-bone attachments; until built they are loose carryable props. Limitation logged, not faked.
+2. **Remington 870 5 shells internal vs 15-shell packs** — pack = reserve (+15 shells); gun holds 5 and reload tops it up from reserve.
+3. **Building spawn timing "TBC"** — config-driven (`Data.BUILDING_CFG`) deterministic per-chunk probability + minimum spacing; "timed increment" mapped to distance-based so revisits regenerate identically.
+4. **Basement "rear left + rear right doors" vs prompt "rear-door props"** — file wins. The 126p is a 2-door car, so the two basement doors map to the left/right door slots.
+5. **Coolant** — in Mechanics fluid list but no container in Fuel → coolant is a radiator fluid, stocked at the Gas Station.
+6. **"Trails stop water formation when they cross"** — only one road exists → water is never carved inside the road corridor except where a bridge is intended.
+7. **Glock "230 coins (37 coins)"** — price 230, `alt_price` 37 stored as data.
+8. **Sandbox mode** — unspecified; not built. Starter tachometer is only placed in the garage.
+9. **Multiplayer weld desync** — single player, ignored.
+10. **Mechanics formula units** — unspecified; treated as km/h. gearRatio = per-gear game ratio, tyreRatio = tyre diameter / 0.5 m. Gear table in `Data` is calibrated so the stock Fiat is aero-limited (≈70.9 km/h) in top gear and rev-limited in lower gears.
+11. **Weapons table** has a shifted Remington row → read as "kills almost anything in one shot".
+
+## Phase 1–2 technical decisions
+- **Custom raycast vehicle**, not VehicleBody3D: wheel slots can be empty, hybrids work. Sync to GLB rig verified by driving (tests + screenshots).
+- **Model orientation**: `Model` node rot 180° Y, offset −0.74 m so ground = origin−0.74. Verified: FL hub at −X/−Z, car drives toward −Z, wheel spins +X rotation when rolling forward, steer +yaw = left.
+- **Spring** rate fixed at DESIGN_MASS (600 kg) → exactly rest height at 600 kg; extra welded mass visibly sags (5 crates = −5 cm).
+- **Wheel droop** done by moving steer/wheel bones relative to body (rigid body already pitches/rolls), so no inverse-offset trick needed yet.
+- **Drag** coefficient derived so full power balances at the aero-limit formula speed → top speed emerges from physics AND is hard-capped by `min(rev, aero)`. Auto gearbox upshifts at 88 % rpm.
+- **Arcade anti-roll**: lateral tyre force applied at COM height (contact-height lever rolled the car at μ=1.1).
+- **Damping**: `linear_damp_mode = REPLACE` (project default 0.1 was COMBINEd and capped speed at 44 km/h).
+- **Mass**: chassis 400 + parts; stock Fiat = 598 kg. Welded cargo shifts COM (mass-weighted).
+- **Weld** = reparent Part's visual+collision nodes under a holder Node3D on the vehicle (offset kept); `unweld` re-spawns a Part with car velocity.
+- **Input conflict (LMB)**: empty hand → LMB always drags loose object; weapon equipped → tap (<0.2 s) attacks, hold drags if a loose object is under the crosshair; with no object under it attacks immediately. Shown on F1 help.
+- Extra keys not in spec: **Q** enter/exit vehicle, **Shift** sprint, **F1** help, **F3** debug.
+- Chassis items (doors, hood) exist as slot kinds but have no mesh yet → Phase 3 Blender work.
+
+## Phase 3 decisions (starter house, fluids, engine, Blender parts)
+- **Starter house** built from primitives in `scripts/StarterHouse.gd` (14×12 m, 4.4 m tall; spec's 673.1 m³ not matched exactly). Basement under the lounge (stairwell hole + ramp collision with visual treads). Crawl space above the lounge/bedroom ceiling (floor y 2.4) holds the protractor; reached by a **staggered climb shelf** (boards 0.6 m apart, top board level with the hatch) — jump height 1.08 m. Second "double shelf" stores parts.
+- Bathtub + fish food sit on the **awning roof** (reachable via the yard ramp) — spec says "on the roof"; interpreted as the awning roof since the house roof is 4.4 m up.
+- **Garage door swings into the garage**; opening it into the lounge swept across the stairwell and blocked the stairs (found by the walk-down-stairs test).
+- **Fluids**: `FluidPort` abstracts loose containers/parts and mounted vehicle components; one `transfer()` enforces cap, one-fluid-per-container, accepted types. Tank accepts gasoline/diesel only; no mixing; engine oil only; radiator water/coolant. Spout lives on the player's **tool belt** (F on it); **T pour / Y draw** (keys added, not in spec).
+- **Engine start rules** (HUD explains the first failing one): parts (engine, gearbox, 4 wheels, battery) → battery ≥1 → fuel type match (wrong fuel text) → fuel >0 → oil ≥20 % of cap → radiator ≥30 % full (not for Electric) → temp ≤115 °C. Electric needs only battery charge.
+- **Consumption**: 0.00012 L/s per hp at full load (+10 % idle); battery drain for EV 0.004 units/s/hp. Oil 0.0004 L/s. Heat: `T_eq = 30 + 70·heat·load / (rating·(1+v/60))`, rating scaled by fill and ×1.3 with coolant → V8 + Low radiator overheats, + High copes (tested).
+- **Sink**: 0.2 L/s into any container/tank/radiator part whose centre is within 13 cm of the tap axis and below it; oil can sits off-axis in the basin.
+- **Doors**: `HingedDoor` pivot node; F holds (not removes), wheel swings, F lets go; mounted car doors: F holds, **Shift+F removes** (my addition). Car door hinge at front edge, leaf extends rearwards, left door swings −X.
+- **Paint can**: LMB while carrying sprays the nearest vehicle: replaces the baked red albedo with a flat colour (keeps normal/roughness/clearcoat), 7-colour cycle.
+- **Blender assets** (non-generative, own work, no third-party licence): `assets_source/forrest_parts.blend` → `assets/parts/*.glb` via `bl_export_scene profile=godot` (MifBlender may only write under the .blend folder, so exports go to `assets_source/export/` then copied). 
+  | asset | tris | materials |
+  |---|---|---|
+  | gascan | 48 | Red, Dark |
+  | oilcan | 68 | Yellow, Dark |
+  | bigcan (barrel) | 380 | Blue, Steel |
+  | spout | 108 | Steel, Dark |
+  | sledgehammer | 52 | Wood, Steel |
+  | door_fiat (origin = hinge edge, leaf toward Godot +Z) | 60 | CarRed, Glass |
+  | hood_fiat | 24 | CarRed |
+  | eng_fiat650 | 232 | Steel, Dark |
+  | seat_front | 48 | Fabric, Dark |
+  Axes verified in Godot with lopsided shapes: Blender (x,y,z) → Godot (x, z, −y). Door AABB z∈[0,1] confirms hinge at origin, leaf to +Z.
+- **Door limitation (logged, not faked)**: the GLB body has its doors baked in, so a mounted door is an *extra* red panel proud of the shell by ~6 cm; the baked door stays underneath.
+
+## Phase 4 decisions (infinite world)
+- **Generator is pure** (`WorldGen`, static, no scene access) so it can run on worker threads and in headless tests. Terrain height is one global function (not per-chunk noise) → no seams; "seeded by hash(seed,cx,cz)" is used for the *random* parts (props, rare structures, features).
+- **Travel direction +Z**: the garage opens to +Z, so the road/forward is +Z and "right-hand side" (poles) = −X.
+- **One road feature per 500 m cell** (rock / log arch / bridge-lake / nothing) – they can never overlap; arches only |z|>1500; tunnels only |z|<2500 (`TUNNEL_LIMIT`, my choice – the spec says "a distance limit").
+- **Bridges are generated, not planned**: lakes (road-hosted ellipses + free ones ≥110 m from the road) carve the terrain; road height is clamped ≥ water+1.6; wherever the ribbon floats >0.3 m above terrain it becomes deck. "Trails stop water formation when they cross" – there is only one road, so nothing to do; logged as non-applicable.
+- **Terrain collider = trimesh** (needed for the basement hole); visual mesh is permanent, collider/props/tree-colliders pooled with +1 chunk hysteresis. Cap 2200 chunks.
+- **Deda trees**: spec only names them; built as a tall pale trunk with a flat teal umbrella canopy (assumption).
+- **Rare biomes**: "rocky highland" (≥800 m, common ≥4 km); meadows grow more common with distance.
+- **Flat-ground debug**: `Main --flat` builds the house on the old infinite flat plane (used by older screenshots/tests).
+- **Autoload visibility**: scripts that must work under `-s` test runs can't reference the `Game` autoload (compile error) → `World.world_seed` is injected by Main.
+- All world geometry is procedural (MeshBuilder/MeshKit), no Blender assets in this phase (props are <200 tris each; Blender art for trees would add little). Recorded because the vault rules say assets go through MifBlender: nothing here is an "asset file".
+
+## Phase 5 decisions (buildings, loot, gas station)
+- **“Buildings on roads”** = roadside (beside the single road at road height) for bus stops and gas stations; everything else is off-road. No building ever blocks the only road (deviation from a literal reading, logged).
+- **Timed spawn increment** (“TBC” in the spec) = distance-scaled probability 0.34→0.62 per 200 m cell, so revisits are deterministic.
+- **Terrain baseline +6 m** so only ~5 % of plans land in water (they get an asphalt island instead of 37 %).
+- **Loot** per building is deterministic, ranges from the spec; armory shares exactly 8/5/10/12 %. Remington/RPG “ammo” clarifications: shell pack = reserve (+15), RPG warhead = single round.
+- **Coins and shop**: coins are loot items worth 10+; the gas station Terminal sells parts/ammo/weapons (Glock 230, alt 37 stored as data).
+- **Coolant**: sold at the gas station and found as `coolcan` (5 L); radiator accepts water or coolant.
+- **Pumps are finite**; a pump never mixes fluids (a container with another fluid is untouched).
+- **Special vehicles spawn once** (`specials_done`): derelict Fiat in the ruined barn, electric Fiat in the gas-station bay. Openings sized for a Fiat (barn gap 2.8–4.2 m, bay 3.6 m) – shape-cast tested.
+- Open doorways/windows everywhere (no door props on buildings); stairs are 33° ramps with floor holes.
+- Buildings are one vertex-colour mesh + one StaticBody with box shapes each (heaviest: apartment, 661 shapes) – no Blender assets in this phase.
+
+## Phase 6 decisions (weapons, zombies)
+- Weapons are *equipped* (backpack list), not carried, so the empty-hand drag still works; `F` on a weapon equips it, `G` drops.
+- Bands (m) are my choice (the spec gives three damage numbers per weapon but no distances), see [[Weapons and zombies]].
+- Remington shells: pack = reserve +15, magazine 5; found guns come with 30–100 % of a magazine (RPG with its warhead).
+- Zombies: single type, 100 hp; kills are remembered per building; frozen beyond 95 m; no regeneration for the player, only food heals.
+- Death: carried items and weapons drop, respawn at the starter house after 4 s (distance score keeps the maximum path length).
+- No audio exists yet (no sound design in the spec) – listed as a known gap.
+- User asked (mid-phase 6) for: Blender-authored weapon models, real textures everywhere (ambientCG CC0 1K PBR sets in `assets/textures`, credited in README), a better lighting setup with a day/night cycle and no low-poly/simple assets. This overrides the earlier "<2k tris" prop guideline for weapons (several thousand tris) and drives a visual-overhaul pass before Phase 7.
+
+## Visual overhaul + Phase 7 decisions
+- **Day/night**: 24 real minutes per day, starts 09:00. Sun/moon are directional lights; ambient sky contribution kept low (0.3) because indoors and in shade the zenith blue otherwise tints every upward-facing surface; the interiors get warm omni lamps instead (lounge/garage/basement always on, bedroom switch).
+- **Headlights** need a charged battery; brake lights glow dim with the headlights and bright when braking; each car duplicates the shared GLB light materials so only it glows. Flashlight is a camera-mounted SpotLight3D.
+- **Trailer** = Part subclass on raycast wheels with a PinJoint3D at the car's rear ball (hitch height 0.34 m, 1.62 m behind the car origin); collisions between car and trailer are excepted so a jack-knife cannot jam. Hitch state is not saved (a saved trailer comes back unhitched).
+- **Bicycle** = Part subclass; wheels are assembled rim then tyre per slot, a complete bike stands on its own (upright spring toward the ground normal) and is ridden with W/S/A/D, Shift sprint. Rider counts 75 kg of mass.
+- **Buildings**: windows/doors stay open holes (collision unchanged, still walk-through); frames, glass panes and open door leaves are visual only, and detail code never draws from `rng` so layouts stay identical.
+- **Textures**: ambientCG CC0 1K PBR sets (`assets/textures/<Id>_{color,normal,rough,metal}.jpg`), triplanar through `Mats.pbr`; dielectrics get `metallic_specular = 0.2` (no probes → sky reflections made floors glossy blue).
+- Tris deviation: the earlier "<2k tris per prop" rule was replaced by the user's request for detailed, non-low-poly, textured assets (weapons several thousand tris, trees thousands per LOD0).
