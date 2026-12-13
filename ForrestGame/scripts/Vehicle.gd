@@ -710,9 +710,12 @@ func _physics_process(dt: float) -> void:
 
 	var m := mass
 	var space := get_world_3d().direct_space_state
-	# spring rate tuned so DESIGN_MASS sits exactly at SPRING_REST; heavier loads sag visibly
-	var kk := Data.DESIGN_MASS * 9.8 / 4.0 / (SPRING_MAX - SPRING_REST)
-	var c := 2.0 * 0.32 * sqrt(kk * m / 4.0)
+	# spring rates tuned so DESIGN_MASS sits exactly at SPRING_REST on every corner; heavier loads sag visibly.
+	# The car is rear-heavy (engine behind the rear axle), so each axle's rate follows its share of the static load:
+	# with one shared rate the nose rode ~2.4 deg high.
+	var zf: float = hub_rest[0].z
+	var zr: float = hub_rest[2].z
+	var front_share := clampf((zr - BASE_COM.z) / (zr - zf), 0.2, 0.8)
 	var up := gxf.basis.y
 	var space_fwd_force := _drive_force_total()
 	var n_driven := 0
@@ -745,6 +748,9 @@ func _physics_process(dt: float) -> void:
 		var comp := SPRING_MAX - s
 		var comp_vel := (_prev_s[i] - s) / dt
 		_prev_s[i] = s
+		var share := front_share if i < 2 else 1.0 - front_share
+		var kk := Data.DESIGN_MASS * 9.8 * share / 2.0 / (SPRING_MAX - SPRING_REST)
+		var c := 2.0 * 0.32 * sqrt(kk * m * share / 2.0)
 		var force := kk * comp + c * comp_vel
 		if s < SPRING_MIN:
 			force += 80000.0 * (SPRING_MIN - s)
