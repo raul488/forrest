@@ -1,6 +1,6 @@
 extends Node3D
 ## Test arena (Phases 1-2): flat ground + bumps, Fiat, loose parts, player.
-## Debug args (after `--`): --shot=/path.png --shot-at=S --demo=drive|turn|parts|weld --mass=KG
+## Debug args (after `--`): --shot=/path.png --shot-at=S --demo=drive|turn|still|parts|weld (still = assembled car parked, engine idling) --mass=KG
 ##   --cam-yaw=DEG --cam-pitch=DEG --cam-dist=M (chase cam) --assembled
 ##   --time=HH.H (start hour, default 9; demos default to a frozen noon) --day-speed=N (clock multiplier, 0 = frozen)
 
@@ -53,7 +53,7 @@ func _ready() -> void:
 	if demo == "combat":
 		_combat()
 		return
-	if demo in ["drive", "turn", "parts", "weld"]:
+	if demo in ["drive", "turn", "still", "parts", "weld"]:
 		arena_mode = true
 	if not arena_mode:
 		_start_house()
@@ -61,15 +61,15 @@ func _ready() -> void:
 	_build_arena()
 	vehicle = Vehicle.new()
 	vehicle.name = "Fiat126p"
-	vehicle.start_assembled = assembled or demo in ["drive", "turn"]
-	vehicle.engine_on = vehicle.start_assembled and demo in ["drive", "turn"]
+	vehicle.start_assembled = assembled or demo in ["drive", "turn", "still"]
+	vehicle.engine_on = vehicle.start_assembled and demo in ["drive", "turn", "still"]
 	add_child(vehicle)
 	vehicle.position = Vector3(0, 0.75, 0)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--mass="):
 			vehicle.cargo_mass = float(a.substr(7))
 			vehicle.recompute_mass()
-	if demo in ["drive", "turn"]:
+	if demo in ["drive", "turn", "still"]:
 		vehicle.control_from_input = false
 		cam = ChaseCam.new()
 		add_child(cam)

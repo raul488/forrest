@@ -13,6 +13,7 @@ const BOX_CENTER_MODEL_Y := 0.74
 const WHEEL_ID := ["FL", "FR", "RL", "RR"]
 const SPRING_REST := 0.25    # anchor -> hub distance at design load
 const SPRING_MAX := 0.40     # fully extended
+const ANTI_PITCH := 0.7       # share of the longitudinal tyre force's pitch moment cancelled (anti-squat / anti-dive)
 const SPRING_MIN := 0.06     # bump stop
 const MU := 1.1
 const BASE_COM := Vector3(0, -0.2, 0.15)
@@ -801,7 +802,10 @@ func _physics_process(dt: float) -> void:
 		# contact-point lever tips the car over at mu 1.1
 		var com_off := gxf.basis * center_of_mass
 		var lat_pos := rel - up * (rel - com_off).dot(up)
-		apply_force(wf * tot.x, rel)
+		# drive / brake force acts partly up toward COM height (anti-squat / anti-dive geometry): at the contact
+		# point the soft springs let the nose lift ~7 deg on a standing start and the front wheels hang out of the arches
+		var long_pos := rel - up * (rel - com_off).dot(up) * ANTI_PITCH
+		apply_force(wf * tot.x, long_pos)
 		apply_force(wr * tot.y, lat_pos)
 		spin_rate[i] = v_long / tyre_radius(i)
 

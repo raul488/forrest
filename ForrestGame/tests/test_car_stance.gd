@@ -1,11 +1,14 @@
 extends SceneTree
-## Fiat stance: every wheel mesh's axle runs along X (the source model had the fronts baked 20 deg steered), and the
-## assembled car settles level on flat ground (per-axle spring rates). Run:
+## Fiat stance: every wheel mesh's axle runs along X (the source model had the fronts baked 20 deg steered), the
+## assembled car settles level on flat ground (per-axle spring rates), and a full-throttle standing start lifts the nose
+## only a little (anti-squat), so the front wheels stay in their arches. Run:
 ##   godot --headless --path ForrestGame --fixed-fps 60 -s tests/test_car_stance.gd
 var v
 var t := 0.0
 var fails := 0
 var passed := 0
+var peak := 0.0
+var front_max := 0.0
 
 func check(ok: bool, what: String) -> void:
 	if ok:
@@ -51,9 +54,19 @@ func _init() -> void:
 
 func _physics_process(dt: float) -> bool:
 	t += dt
-	if t > 4.0:
+	if t > 4.0 and t - dt <= 4.0:
 		check(absf(v.rotation_degrees.x) < 0.3, "assembled car rests level (pitch %.2f deg)" % v.rotation_degrees.x)
 		check(absf(v.ext[0] - v.ext[2]) < 0.01, "front and rear springs sit at the same height (%.3f / %.3f)" % [v.ext[0], v.ext[2]])
+		v.engine_on = true
+		v.control_from_input = false
+		v.throttle = 1.0
+	if t > 4.0:
+		peak = maxf(peak, v.rotation_degrees.x)
+		front_max = maxf(front_max, v.ext[0])
+	if t > 7.0:
+		check(v.speed_kmh() > 25.0, "car pulls away (%.1f km/h after 3 s)" % v.speed_kmh())
+		check(peak < 3.0, "nose lifts under 3 deg on a full-throttle start (peak %.2f deg)" % peak)
+		check(front_max < 0.30, "front wheels droop under 5 cm (spring %.3f m, rest 0.25)" % front_max)
 		print("== %d passed, %d failed" % [passed, fails])
 		quit(1 if fails > 0 else 0)
 	return false
