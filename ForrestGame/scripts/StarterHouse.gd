@@ -78,8 +78,9 @@ func _shell() -> void:
 	Build.wall(self, Vector2(-7, -6), Vector2(0, 1), 12.0, 0.0, H, T, m, [[1.5, 4.5, 1.2, 2.6], [7.5, 10.5, 1.2, 2.6]])
 	# east wall x=7: bedroom window z -4..-2 (u 2..4), lounge solid (chimney inside)
 	Build.wall(self, Vector2(7, -6), Vector2(0, 1), 12.0, 0.0, H, T, m, [[2.0, 4.0, 1.0, 2.0]])
-	# garage / rooms partition x=0: door garage<->lounge z 2.5..3.5 (u 8.5..9.5); crawl-space access z -3.2..-2.0 (u 2.8..4.0) y 2.4..3.8
-	Build.wall(self, Vector2(0, -6), Vector2(0, 1), 12.0, 0.0, H, T, m, [[8.5, 9.5, 0.0, 2.1], [2.8, 4.0, 2.4, 3.8]])
+	# garage / rooms partition x=0: door garage<->lounge z 2.5..3.5 (u 8.5..9.5); crawl-space access z -3.6..-1.8 (u 2.4..4.2)
+	# from the crawl-space floor (2.4) up to the roof (4.4), so the 1.75 m player fits through standing up
+	Build.wall(self, Vector2(0, -6), Vector2(0, 1), 12.0, 0.0, H, T, m, [[8.5, 9.5, 0.0, 2.1], [2.4, 4.2, 2.4, H]])
 	# bedroom / lounge partition z=0, x 0..7: door x 5..6
 	Build.wall(self, Vector2(0, 0), Vector2(1, 0), 7.0, 0.0, CEIL + 0.2, T, m, [[5.0, 6.0, 0.0, 2.1]])
 	# ceiling slab over bedroom + lounge (crawl-space floor at y=2.4)

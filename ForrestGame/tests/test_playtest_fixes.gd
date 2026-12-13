@@ -92,5 +92,21 @@ func _initialize() -> void:
 		await physics_frame
 	check(absf(basement.global_position.y - by) < 0.2, "basement items are left where they are (%.2f)" % basement.global_position.y)
 
+	print("-- crawl-space entrance")
+	pl.global_position = Vector3(-0.5, 2.45, -2.6)
+	pl.velocity = Vector3.ZERO
+	pl.yaw = -PI / 2.0
+	pl.rotation.y = pl.yaw
+	for i in 10:
+		await physics_frame
+	check(pl.is_on_floor() and pl.global_position.y > 2.3, "player stands on the top shelf (y %.2f)" % pl.global_position.y)
+	Input.action_press("move_forward")
+	for i in 90:
+		await physics_frame
+	Input.action_release("move_forward")
+	for i in 10:
+		await physics_frame
+	check(pl.global_position.x > 1.0 and pl.global_position.y > 2.3, "player walks from the shelf into the crawl space (%s)" % pl.global_position)
+
 	print("DONE fails=%d" % fails)
 	quit(1 if fails > 0 else 0)
