@@ -1,7 +1,7 @@
 """First-person hands for the weapon view model: a gloved right fist, its mirror for the left hand, and a sleeve.
 
 Run:   blender -b -P build_hands.py
-Exports assets/parts/fp_hand_r.glb, fp_hand_l.glb, fp_sleeve.glb (and saves forrest_hands.blend).
+Exports assets/parts/fp_hand_r.glb, fp_hand_l.glb, fp_sleeve.glb, fp_joint.glb (and saves forrest_hands.blend).
 
 Each fist is authored in GODOT axes around the grip it holds, then converted (Godot x,y,z -> Blender x,-z,y):
   origin = centre of the grip; the grip runs along +Y (index finger at the top, little finger at the bottom);
@@ -142,22 +142,30 @@ def fist(name, s):
 
 
 def sleeve():
-    """Jacket sleeve along +Z, 0..1 m, hem at z=0 (wider), tapering slightly towards the elbow."""
+    """Jacket sleeve along +Z, 0..1 m, hem at z=0 round the glove cuff, filling out towards the elbow. Arsenal uses it
+    for the forearm (wrist to elbow) and, scaled up, for the upper arm (elbow to shoulder)."""
     m = Model("fp_sleeve", mats=("fabric",))
     zs = [0.0, 0.004, 0.03, 0.2, 0.5, 0.8, 1.0]
-    rs = [0.031, 0.0345, 0.035, 0.0345, 0.034, 0.034, 0.034]
+    rs = [0.033, 0.037, 0.038, 0.043, 0.049, 0.050, 0.048]
     rings = []
     for z, r in zip(zs, rs):
         rings.append([G((r * cos(2 * pi * k / 16) * 0.92, r * sin(2 * pi * k / 16), z)) for k in range(16)])
     m.add(loft(rings, True, True), 0, col=SLEEVE, tile=0.25, nobevel=True, name="sleeve")
-    hem = [[G((r * cos(2 * pi * k / 16) * 0.92, r * sin(2 * pi * k / 16), z)) for k in range(16)] for (z, r) in ((0.008, 0.0362), (0.018, 0.0362))]
+    hem = [[G((r * cos(2 * pi * k / 16) * 0.92, r * sin(2 * pi * k / 16), z)) for k in range(16)] for (z, r) in ((0.008, 0.0388), (0.018, 0.0388))]
     m.add(loft(hem, True, True), 0, col=(SLEEVE[0] * 0.7, SLEEVE[1] * 0.7, SLEEVE[2] * 0.7), tile=0.25, nobevel=True, name="hem")
+    return m.finish(sharp=80)
+
+
+def joint():
+    """Ball of sleeve fabric for the elbow, so the forearm and upper arm meet in a rounded bend at any angle."""
+    m = Model("fp_joint", mats=("fabric",))
+    m.add(sphere((0, 0, 0), 0.05, 16, 10), 0, col=SLEEVE, tile=0.25, nobevel=True, name="elbow")
     return m.finish(sharp=80)
 
 
 def build_all():
     info = {}
-    for name, make in (("fp_hand_r", lambda: fist("fp_hand_r", 1)), ("fp_hand_l", lambda: fist("fp_hand_l", -1)), ("fp_sleeve", sleeve)):
+    for name, make in (("fp_hand_r", lambda: fist("fp_hand_r", 1)), ("fp_hand_l", lambda: fist("fp_hand_l", -1)), ("fp_sleeve", sleeve), ("fp_joint", joint)):
         make()
         bw.export(name)
         info[name] = {"tris": bw.INFO[name]["tris"], "size": bw.INFO[name]["size"]}

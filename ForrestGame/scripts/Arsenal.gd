@@ -6,14 +6,19 @@ extends Node
 const RANGE := 160.0
 const MELEE_RANGE := 2.4
 const MASK := Data.L_WORLD | Data.L_VEHICLE | Data.L_PROPS | Data.L_STRUCT | Data.L_ZOMBIE
-# first-person hands (assets_source/build_hands.py): a gloved fist closed round a grip along its +Y, fingers round the
-# front (-Z), back of the hand to the outside; the sleeve (forearm) runs from the wrist to an elbow point fixed to the
-# camera below the bottom of the screen
-const VIEW_REST := Vector3(0.2, -0.2, -0.45)            # view-model origin in camera space
+# first-person arms (assets_source/build_hands.py): a gloved fist closed round a grip along its +Y, fingers round the
+# front (-Z), back of the hand to the outside. Each arm is two sleeve segments, forearm and upper arm, with a ball at
+# the elbow; a two-bone solve bends the elbow so the hand stays on the grip while the shoulder stays put (off screen)
+const VIEW_REST := Vector3(0.2, -0.2, -0.58)            # view-model origin in camera space
 const HAND_GLB := {"r": "res://assets/parts/fp_hand_r.glb", "l": "res://assets/parts/fp_hand_l.glb"}
 const SLEEVE_GLB := "res://assets/parts/fp_sleeve.glb"
+const JOINT_GLB := "res://assets/parts/fp_joint.glb"
+const SHOULDER := {"r": Vector3(0.15, -0.3, 0.0), "l": Vector3(-0.15, -0.3, 0.0)}   # camera space
+const POLE := {"r": Vector3(1.0, -0.3, 0.0), "l": Vector3(-1.0, -0.3, 0.0)}         # elbows bend out and down
+const FOREARM := 0.36
+const UPPER_ARM := 0.40
+const UPPER_FAT := 1.22                                  # upper arm = sleeve mesh scaled up across
 const WRIST := Vector3(0.014, -0.010, 0.078)            # right hand space; the left hand mirrors x
-const ELBOW := {"r": Vector3(0.26, -0.52, -0.08), "l": Vector3(0.02, -0.55, -0.14)}   # camera space
 
 var player: Player
 var guns: Array[Dictionary] = []     # {id, mag}
@@ -26,7 +31,7 @@ var model: Node3D
 var flash: OmniLight3D
 var kick := 0.0
 var swing := 0.0
-var hands: Array[Dictionary] = []    # first-person hands of the current weapon: {hand, sleeve, side}
+var hands: Array[Dictionary] = []    # first-person arms of the current weapon: {hand, fore, upper, joint, side, elbow, ...}
 var shots_fired := 0
 
 func _ready() -> void:
@@ -253,6 +258,8 @@ func _physics_process(dt: float) -> void:
 		fire()
 	view.visible = cur >= 0 and player.seated == null and player.riding == null and player.carried == null and not player.dead
 	view.position = VIEW_REST + Vector3(0, -0.04 * reload_t, 0.06 * kick)
+	if swing > 0.0:
+		view.position += Vector3(0, -0.14, -0.08) * sin(swing * PI)   # the hands drive down and forward through the swing
 	view.rotation = Vector3(0.12 * kick - 1.2 * sin(swing * PI) if gun_def().get("melee", false) else 0.12 * kick, 0.0, 0.0)
 	_update_sleeves()
 
@@ -269,7 +276,19 @@ static func hand_basis(axis: Vector3, to_elbow: Vector3, roll := 0.0) -> Basis:
 	var b := Basis(y.cross(z), y, z)
 	return Basis(y, deg_to_rad(roll)) * b if roll != 0.0 else b
 
-## Stretch each sleeve from its glove's wrist to the elbow on that side (the upper arm stays off screen).
+## Elbow of a two-bone arm from shoulder `s` to wrist `w` (upper arm `a`, forearm `b`), bent towards `pole`.
+static func solve_elbow(s: Vector3, w: Vector3, a: float, b: float, pole: Vector3) -> Vector3:
+	var d := w - s
+	var l := clampf(d.length(), absf(a - b) + 0.001, a + b - 0.001)
+	var dir := d.normalized()
+	var along := (a * a - b * b + l * l) / (2.0 * l)
+	var up := sqrt(maxf(a * a - along * along, 0.0))
+	var side := pole - dir * pole.dot(dir)
+	side = side.normalized() if side.length() > 1e-4 else Vector3.DOWN
+	return s + dir * along + side * up
+
+## Lay each arm from its glove's wrist to its shoulder: forearm wrist -> elbow, ball at the elbow, upper arm elbow ->
+## shoulder (and a little past it, off screen).
 func _update_sleeves() -> void:
 	if hands.is_empty() or not view.visible:
 		return
@@ -280,19 +299,24 @@ func _update_sleeves() -> void:
 			continue
 		var sg := 1.0 if h["side"] == "r" else -1.0
 		var w := hand.global_transform * Vector3(WRIST.x * sg, WRIST.y, WRIST.z)
-		var sh: Vector3 = cam_xf * (h["elbow"] as Vector3)
-		var d := sh - w
-		if d.length() < 0.01:
-			continue
-		var b := Basis.looking_at(-d, cam_xf.basis.y)
-		(h["sleeve"] as Node3D).global_transform = Transform3D(b.scaled_local(Vector3(1, 1, d.length())), w)
+		var sh: Vector3 = cam_xf * (h["shoulder"] as Vector3)
+		var e := solve_elbow(sh, w, UPPER_ARM, FOREARM, cam_xf.basis * (h["pole"] as Vector3))
+		var f := e - w
+		if f.length() > 0.01:
+			(h["fore"] as Node3D).global_transform = Transform3D(Basis.looking_at(-f, cam_xf.basis.y).scaled_local(Vector3(1, 1, f.length())), w)
+		var u := sh - e
+		if u.length() > 0.01:
+			var ul := u.length() + 0.12
+			(h["upper"] as Node3D).global_transform = Transform3D(Basis.looking_at(-u, cam_xf.basis.y).scaled_local(Vector3(UPPER_FAT, UPPER_FAT, ul)), e)
+		(h["joint"] as Node3D).global_position = e
 
 func _refresh_view() -> void:
 	if model != null:
 		model.queue_free()
 		model = null
 	for h in hands:
-		(h["sleeve"] as Node3D).queue_free()
+		for k in ["fore", "upper", "joint"]:
+			(h[k] as Node3D).queue_free()
 	hands.clear()
 	if cur < 0:
 		return
@@ -306,22 +330,26 @@ func _refresh_view() -> void:
 	view.add_child(model)
 	for hd in vw.get("hands", []):          # {side "r"/"l", pos, axis, back, scale} in the weapon's space; elbow in camera space
 		var side: String = hd.get("side", "r")
-		if not ResourceLoader.exists(HAND_GLB[side]) or not ResourceLoader.exists(SLEEVE_GLB):
+		if not ResourceLoader.exists(HAND_GLB[side]) or not ResourceLoader.exists(SLEEVE_GLB) or not ResourceLoader.exists(JOINT_GLB):
 			continue
 		var hand := (load(HAND_GLB[side]) as PackedScene).instantiate() as Node3D
 		PartVisual.fix_vertex_colors(hand)
 		var hs := float(hd.get("scale", 1.0)) / model.scale.x
-		var elbow: Vector3 = hd.get("elbow", ELBOW[side])
-		# the elbow in the weapon's space, with the view at rest (the wrist turns towards it)
-		var elbow_w := (Transform3D(Basis(), VIEW_REST) * model.transform).affine_inverse() * elbow
 		var hpos: Vector3 = hd.get("pos", Vector3.ZERO)
+		# the wrist turns towards the elbow (solved with the view at rest), in the weapon's space; `elbow` overrides it
+		var to_w := Transform3D(Basis(), VIEW_REST) * model.transform
+		var elbow: Vector3 = hd.get("elbow", solve_elbow(hd.get("shoulder", SHOULDER[side]), to_w * hpos, UPPER_ARM, FOREARM, hd.get("pole", POLE[side])))
+		var elbow_w := to_w.affine_inverse() * elbow
 		hand.transform = Transform3D(hand_basis(hd.get("axis", Vector3.UP), elbow_w - hpos, float(hd.get("roll", 0.0))).scaled(Vector3.ONE * hs), hpos)
 		model.add_child(hand)
-		var sleeve := (load(SLEEVE_GLB) as PackedScene).instantiate() as Node3D
-		PartVisual.fix_vertex_colors(sleeve)
-		view.add_child(sleeve)
-		for n in [hand, sleeve]:
-			for mi in (n as Node).find_children("*", "MeshInstance3D", true, false):
+		var arm := {"hand": hand, "side": side, "shoulder": hd.get("shoulder", SHOULDER[side]), "pole": hd.get("pole", POLE[side])}
+		for k in ["fore", "upper", "joint"]:
+			var n := (load(JOINT_GLB if k == "joint" else SLEEVE_GLB) as PackedScene).instantiate() as Node3D
+			PartVisual.fix_vertex_colors(n)
+			view.add_child(n)
+			arm[k] = n
+		for k in ["hand", "fore", "upper", "joint"]:
+			for mi in (arm[k] as Node).find_children("*", "MeshInstance3D", true, false):
 				(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		hands.append({"hand": hand, "sleeve": sleeve, "side": side, "elbow": hd.get("elbow", ELBOW[side])})
+		hands.append(arm)
 	_update_sleeves()

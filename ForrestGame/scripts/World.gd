@@ -43,9 +43,23 @@ var water_mesh: PlaneMesh
 var focus_chunk := Vector2i(1 << 30, 1 << 30)
 var _tick := 0.0
 var stats := {"built": 0, "freed": 0}
+static var _warm: Array[Resource] = [] # loaded models, held so they stay in the resource cache
 
 func _ready() -> void:
 	_ensure_setup()
+	_warm_models()
+
+## Part, weapon and zombie models load once while the game boots. Without this the first building that rolls loot
+## loads them on the main thread mid-drive (a 0.4 s stall at the gas station, 1.1 s at the first radio station).
+## (A background load on the worker pool starved terrain generation and could deadlock with a main-thread load().)
+func _warm_models() -> void:
+	if not _warm.is_empty():
+		return
+	for f in ResourceLoader.list_directory("res://assets/parts"):
+		if f.ends_with(".glb"):
+			var r := load("res://assets/parts/" + f)
+			if r != null:
+				_warm.append(r)
 
 func _ensure_setup() -> void:
 	if terrain_mat != null:
