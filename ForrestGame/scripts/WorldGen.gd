@@ -276,10 +276,15 @@ static func generate_chunk(cx: int, cz: int) -> Dictionary:
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
 	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	# wrap base of the planar ground textures: one value per chunk (from its centre), so no triangle ever spans the
+	# 1024 m wrap (a per-vertex floor() made the cells on every x = 1024k / z = 1024k line stretch the texture)
+	var wrap := Vector2(floorf((x0 + CHUNK * 0.5) / 1024.0), floorf((z0 + CHUNK * 0.5) / 1024.0)) * 1024.0
 	verts.resize(V * V)
 	norms.resize(V * V)
 	cols.resize(V * V)
 	uvs.resize(V * V)
+	uv2s.resize(V * V)
 	for j in V:
 		for i in V:
 			var pi := (j + 1) * P + (i + 1)
@@ -291,6 +296,7 @@ static func generate_chunk(cx: int, cz: int) -> Dictionary:
 			norms[j * V + i] = nrm
 			cols[j * V + i] = _terrain_splat(wx, wz, h)
 			uvs[j * V + i] = Vector2(wx - rxs[j + 1], 0.0)
+			uv2s[j * V + i] = wrap
 	var idx := PackedInt32Array()
 	for j in N:
 		for i in N:
@@ -302,7 +308,7 @@ static func generate_chunk(cx: int, cz: int) -> Dictionary:
 			var d := c + 1
 			# clockwise seen from above (Godot front faces)
 			idx.append_array(PackedInt32Array([a, b, c, b, d, c]))
-	var data := {"cx": cx, "cz": cz, "verts": verts, "norms": norms, "cols": cols, "uvs": uvs, "idx": idx,
+	var data := {"cx": cx, "cz": cz, "verts": verts, "norms": norms, "cols": cols, "uvs": uvs, "uv2s": uv2s, "idx": idx,
 		"has_water": minh < WATER, "min_h": minh}
 	data["props"] = _props(cx, cz, lakes, sites)
 	var owned := []

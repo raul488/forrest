@@ -176,6 +176,7 @@ func _make_chunk(d: Dictionary) -> void:
 	arr[Mesh.ARRAY_NORMAL] = d["norms"]
 	arr[Mesh.ARRAY_COLOR] = d["cols"]
 	arr[Mesh.ARRAY_TEX_UV] = d["uvs"]
+	arr[Mesh.ARRAY_TEX_UV2] = d["uv2s"]
 	arr[Mesh.ARRAY_INDEX] = d["idx"]
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -428,7 +429,7 @@ func _free_building(id: String) -> void:
 		if is_instance_valid(o) and not (loot_taken[id] as Array).has(slot):
 			(o as Part).queue_free()           # untouched: it respawns identically when the building comes back
 	loot_live.erase(id)
-	for z: Zombie in zombie_live.get(id, []):
+	for z in zombie_live.get(id, []):   # untyped: dead zombies free themselves, a typed var would crash on them
 		if is_instance_valid(z) and not z.dead:
 			z.queue_free()                     # alive ones return with the building; dead ones are remembered
 	zombie_live.erase(id)
@@ -449,7 +450,7 @@ func save_state() -> Dictionary:
 ## Replaces the persistent state and drops every building (they rebuild from the restored state on the next pump).
 func load_state(d: Dictionary) -> void:
 	for id: String in bld_nodes.keys():
-		for z: Zombie in zombie_live.get(id, []):
+		for z in zombie_live.get(id, []):   # untyped: dead zombies free themselves, a typed var would crash on them
 			if is_instance_valid(z):
 				z.queue_free()
 		(bld_nodes[id] as Node).queue_free()

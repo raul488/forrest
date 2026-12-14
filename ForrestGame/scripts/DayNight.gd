@@ -54,7 +54,8 @@ func _ready() -> void:
 	current = self
 	add_to_group("daynight")   # Save.gd finds the clock through this group (time_of_day, day, set_time)
 	_build_gradients()
-	RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	RenderingServer.directional_shadow_atlas_set_size(4096, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)   # soft edges hide the blocky stair-steps of the cascades
 	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = SKY_SHADER
 	var sky := Sky.new()

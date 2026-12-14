@@ -269,9 +269,9 @@ func take_damage(dmg: float, _pos := Vector3.ZERO, dir := Vector3.ZERO) -> void:
 		state = "chase"
 	velocity += dir * minf(dmg * 0.03, 5.0)
 	if hp <= 0.0:
-		die()
+		die(dir * minf(dmg * 0.08, 14.0) + Vector3.UP * (3.0 if dir != Vector3.ZERO else 0.0))   # a car sends the body flying
 
-func die() -> void:
+func die(push := Vector3.ZERO) -> void:
 	dead = true
 	Snd.play_at("zombie_die", global_position + Vector3(0, 1.2, 0), 0.0, randf_range(0.9, 1.1))
 	collision_layer = 0
@@ -286,7 +286,11 @@ func die() -> void:
 		c.global_position = global_position + Vector3(0, 0.6, 0)
 	died.emit(self)
 	var tw := create_tween()
-	if anim != null:
+	var sk := rig.find_child("Skeleton3D", true, false) as Skeleton3D if anim != null else null
+	if sk != null:
+		anim.active = false
+		_ragdoll.call_deferred(sk, push)       # new bodies must not be added while physics queries flush
+	elif anim != null:
 		anim.speed_scale = 1.0
 		anim.active = true
 		anim.play("die", 0.12)
@@ -295,3 +299,34 @@ func die() -> void:
 		tw.tween_property(rig, "position:y", 0.12, 0.2)
 	tw.tween_interval(10.0)
 	tw.tween_callback(queue_free)
+
+## Physical skeleton built from the rig: a capsule per bone along the bone's +Y (toward its first child) pinned to its
+## parent. Collides with the world only, so shots and cars pass through corpses.
+func _ragdoll(sk: Skeleton3D, push: Vector3) -> void:
+	if not is_instance_valid(sk) or not sk.is_inside_tree():
+		return
+	var sim := PhysicalBoneSimulator3D.new()
+	sk.add_child(sim)
+	for i in sk.get_bone_count():
+		var kids := sk.get_bone_children(i)
+		var len := 0.15                                     # leaf bones (head, hands, feet) have no child to measure to
+		if kids.size() > 0:
+			len = sk.get_bone_global_rest(kids[0]).origin.distance_to(sk.get_bone_global_rest(i).origin)
+		var r := 0.12 if sk.get_bone_name(i) in ["hips", "spine", "chest", "head"] else 0.07
+		var cap := CapsuleShape3D.new()
+		cap.radius = r
+		cap.height = maxf(len, r * 2.0 + 0.02)
+		var cs := CollisionShape3D.new()
+		cs.shape = cap
+		cs.position.y = len * 0.5
+		var pb := PhysicalBone3D.new()
+		pb.bone_name = sk.get_bone_name(i)
+		pb.joint_type = PhysicalBone3D.JOINT_TYPE_NONE if sk.get_bone_parent(i) < 0 else PhysicalBone3D.JOINT_TYPE_PIN
+		pb.collision_layer = 0
+		pb.collision_mask = Data.L_WORLD | Data.L_STRUCT | Data.L_VEHICLE
+		pb.mass = 4.0
+		pb.add_child(cs)
+		sim.add_child(pb)
+	sim.physical_bones_start_simulation()
+	for b in sim.get_children():
+		(b as PhysicalBone3D).linear_velocity = push

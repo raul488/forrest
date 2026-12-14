@@ -420,6 +420,7 @@ func enter_vehicle(v: Vehicle) -> void:
 	drop()
 	stop_drag()
 	seated = v
+	_peak = 0.0
 	Snd.play_at("car_door_shut", v.global_position, -4.0)
 	v.control_from_input = true
 	v.handbrake = false
@@ -457,6 +458,32 @@ func take_damage(amount: float, _from := Vector3.ZERO) -> void:
 	hud.flash(Color(0.8, 0.0, 0.0, 0.45))
 	if health <= 0.0:
 		die()
+
+## Hitting something hard in a car throws you through the windscreen. Normal braking sheds < 12 m/s per second, so a
+## speed that falls more than CRASH_DV below its recent peak (peak decays at 25 m/s^2) can only be a collision.
+const CRASH_DV := 8.0
+var _peak := 0.0
+var _seat_vel := Vector3.ZERO
+func _check_crash(dt: float) -> void:
+	var v := seated
+	var spd := v.linear_velocity.length()
+	if spd >= _peak:
+		_peak = spd
+		_seat_vel = v.linear_velocity
+	else:
+		_peak = maxf(_peak - 25.0 * dt, spd)
+	if _peak - spd < CRASH_DV or _peak < 12.0:
+		return
+	var dv := _peak - spd
+	var fwd := Vector3(_seat_vel.x, 0.0, _seat_vel.z).normalized()
+	var launch := _seat_vel * 0.8
+	_peak = 0.0
+	v.break_windows()
+	exit_vehicle()
+	global_position = v.global_position + fwd * 1.0 + Vector3(0, 1.6, 0)
+	velocity = launch + Vector3(0, 2.0, 0)
+	Snd.play("land", 4.0)
+	take_damage(clampf((dv - 4.0) * 4.0, 5.0, 100.0))
 
 ## Death: everything carried falls where you died; you wake up again at the starter house.
 func die() -> void:
@@ -517,6 +544,9 @@ func _physics_process(dt: float) -> void:
 		return
 	if seated != null:
 		global_position = seated.global_position
+		_check_crash(dt)
+		if seated == null:
+			return
 		hud.prompt.text = "[R] start/stop engine   [Q] exit   [Space] handbrake"
 		hud.carried.text = ""
 		hud.update_drive(seated)

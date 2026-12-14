@@ -12,7 +12,7 @@ varying vec2 lp;
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	lp = wp.xz - floor(wp.xz / 1024.0) * 1024.0;
+	lp = wp.xz - floor(MODEL_MATRIX[3].xz / 1024.0) * 1024.0;   // base from the quad's centre: no wrap inside a quad
 }
 
 void fragment() {

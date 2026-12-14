@@ -39,6 +39,12 @@ static func pbr(id: String, tile_m := 2.0, tint := Color.WHITE, triplanar := tru
 		m.metallic = metal
 	if m.metallic < 0.1:
 		m.metallic_specular = 0.2   # dielectrics: no wet/glossy sky reflection indoors (there are no reflection probes)
+	if id.begins_with("Corrugated"):
+		# the ribs are ~4 cm apart at these tile sizes: full-strength normals + metal mirror the sky in razor-thin
+		# bright/dark stripes (no reflection probes to give them anything but sky), so flatten them
+		m.normal_scale = 0.3
+		m.metallic = minf(m.metallic, 0.3)
+		m.roughness = maxf(m.roughness, 0.6) if m.roughness_texture == null else 1.0
 	m.vertex_color_use_as_albedo = vcol
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.uv1_scale = Vector3.ONE / tile_m if triplanar else Vector3.ONE

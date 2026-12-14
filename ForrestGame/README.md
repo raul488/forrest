@@ -7,19 +7,12 @@ Distance travelled is the score. Built with **Godot 4.7+** (tested with 4.8; Com
 ```
 godot --path ForrestGame                 # or open the folder in the Godot editor and press F5
 ```
-### Run with Flatpak (Godot from Flathub)
-Godot 4.7 or newer is needed (older versions load the game, but you can't move). Tested with 4.7.2 from Flathub.
+Headless tests (run `godot --headless --path ForrestGame --import` once first):
 ```
-flatpak install flathub org.godotengine.Godot                          # once
-flatpak run org.godotengine.Godot --version                            # must say 4.7 or newer
-flatpak run org.godotengine.Godot --path ~/forrest/ForrestGame         # play
-flatpak run org.godotengine.Godot -e --path ~/forrest/ForrestGame      # open the editor instead
+godot --headless --path ForrestGame --fixed-fps 60 -s tests/run_tests.gd        # core checks (-- --only=5|6 for one phase)
+godot --headless --path ForrestGame --fixed-fps 60 -s tests/test_acceptance.gd  # full walk-through: build the Fiat, drive, save, load
 ```
-Use the path of the `ForrestGame` folder inside your clone (the one holding `project.godot`).
-- **Repo outside your home folder:** let the sandbox see it, then run again:
-  `flatpak override --user --filesystem=/path/to/forrest org.godotengine.Godot`
-- **Slow, and the log says `llvmpipe`:** Godot is rendering in software. Run `flatpak update` so the GL runtimes match your system. On NVIDIA, also install the GL runtime matching your driver version (`cat /proc/driver/nvidia/version`), for example `flatpak install flathub org.freedesktop.Platform.GL.nvidia-550-54-14` for driver 550.54.14.
-- **Updating the game:** `git pull` in the clone, then start it again as above.
+Also `tests/test_playtest_fixes.gd` (Dec 13 playtest: jerry can, weapon drop, crawl space, Fiat panels and floor, sound), `tests/test_save.gd`, `test_trailer_bike.gd`, `test_car_stance.gd`, `test_part_models.gd` and `test_weapon_models.gd`. `tests/perf_drive.gd` times world streaming on a fast drive.
 
 ## Controls
 | Key | Action |
@@ -52,15 +45,16 @@ Endless terrain with a single road along +Z, bridges over lakes, utility poles o
 Glock 17, Remington 870, Revolver, Scorpion SMG, Rocket Launcher (found in buildings or bought at the gas station) and the starter-garage sledgehammer (smashes car windows). Damage depends on range band (close / mid / far). Ammo packs: shotgun shells 15, RPG warhead 1, Glock magazine 17, revolver clip 6, Scorpion magazine 30.
 
 ## Known limitations
-- Sounds are synthesised, not recorded. No pause/menu screen (Esc only frees the mouse).
+- Sounds are synthesised (`assets_source/make_sounds.py`), not recorded. No pause/menu screen (Esc only frees the mouse).
 - Water is cosmetic: no swimming. One road only, no crossroads. Terrain meshes are kept (up to 2200 chunks) for the "permanent terrain" rule.
 - Zombies use simple steering (no path-finding): they can get stuck behind walls.
 - Save/load (F5/F9) stores player, vehicles, loose items, loot taken, zombies killed, pump levels; door angles inside buildings are not saved.
 - Sandbox mode from the notes is not built (the spec never defines it); the RPM tachometer exists only in the starter garage.
+- See `SPEC_NOTES.md` for every interpretation made where the notes were silent or contradictory.
 
 ## Credits
 - Vehicle model: **"Polski Fiat (Fiat 126p)" by Martin Trafas (Bexxie)**, Sketchfab, https://sketchfab.com/3d-models/polski-fiat-fiat-126p-edc1b9d866484e048b4c54d917cca900 — licence **CC BY 4.0** — *modified: decimated, materials merged, rigged, textures recompressed, front wheels straightened.*
 - Textures: PBR sets from [ambientCG.com](https://ambientcg.com), **CC0 1.0** (see `assets/textures/`).
-- Weapons, parts, the zombie and buildings: authored for this game with scripted Blender builds and procedural GDScript. Zombie skin texture: procedural, own work; zombie clothes and back seat: ambientCG Fabric087; seat trim and first-person gloves: Leather037; first-person sleeves: Fabric087; radiator cores: CorrugatedSteel007A (all CC0).
-- Sound effects: synthesised for this game from noise and tones (own work).
+- Weapons, parts, the zombie and buildings: authored for this game with Blender (MifBlender, `assets_source/build_zombie.py`, `assets_source/build_parts.py`) and procedural GDScript. Zombie skin texture: procedural, own work; zombie clothes and back seat: ambientCG Fabric087; seat trim and first-person gloves (`assets_source/build_hands.py`): Leather037; first-person sleeves: Fabric087; radiator cores: CorrugatedSteel007A (all CC0).
+- Sound effects: synthesised for this game from noise and tones by `assets_source/make_sounds.py` (own work).
 - Built with [Godot Engine](https://godotengine.org) (MIT) and Blender.

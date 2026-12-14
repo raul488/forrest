@@ -49,7 +49,7 @@ float snap_tile(float t) {
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	lp = wp.xz - floor(wp.xz / 1024.0) * 1024.0;
+	lp = wp.xz - UV2;   // UV2 = this chunk's 1024 m wrap base (a per-vertex floor() stretched the cells on the wrap lines)
 	wy = wp.y;
 	roff = UV.x;
 }

@@ -323,14 +323,20 @@ func weld(part: Part) -> bool:
 	holder.set_meta("mass", part.total_mass())
 	add_child(holder)
 	holder.global_transform = xf
+	var shapes: Array[Node] = []
 	for c in part.get_children():
 		if c is Node3D:
 			var t: Transform3D = (c as Node3D).global_transform
 			part.remove_child(c)
-			holder.add_child(c)
+			# a CollisionShape3D only registers with its DIRECT parent body: under the holder it was a ghost that
+			# no ray could hit, so welded cargo could never be looked at (or unwelded). Shapes live on the car.
+			var is_shape := c is CollisionShape3D
+			(self if is_shape else holder).add_child(c)
 			(c as Node3D).global_transform = t
-			if c is CollisionShape3D:
-				holder.set_meta("shape_node", c)
+			if is_shape:
+				c.set_meta("holder", holder)
+				shapes.append(c)
+	holder.set_meta("shapes", shapes)
 	welded.append(holder)
 	part.queue_free()
 	recompute_mass()
@@ -344,6 +350,8 @@ func unweld(holder: Node3D) -> Part:
 	var p := Part.create(holder.get_meta("part_id"))
 	var xf := holder.global_transform
 	welded.erase(holder)
+	for sh: Node in holder.get_meta("shapes", []):
+		sh.queue_free()
 	holder.queue_free()
 	get_parent().add_child(p)
 	p.global_transform = xf
@@ -363,6 +371,9 @@ func welded_from_shape(shape_idx: int) -> Node3D:
 	while n != null and n != self:
 		if n is Node3D and welded.has(n):
 			return n
+		if n.has_meta("holder"):
+			var h: Node3D = n.get_meta("holder")
+			return h if welded.has(h) else null
 		n = n.get_parent()
 	return null
 
